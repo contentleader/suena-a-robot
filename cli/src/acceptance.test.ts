@@ -15,7 +15,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -431,18 +431,29 @@ describe('aceptación con el binario compilado', opts, () => {
   });
 
   test('una key guardada que el servidor rechaza: salida 1, con el mensaje y el consejo de una key enviada', async () => {
-    // Aprovecha la key que dejó el login de arriba: el servidor ya no la acepta.
+    // Su propio home con una credentials.json escrita aquí: no depende de que
+    // el escenario de login haya corrido antes ni de lo que haya dejado.
+    const own = await mkdtemp(join(tmpdir(), 'cl-accept-revoked-'));
+    await mkdir(join(own, 'contentleader'), { mode: 0o700 });
+    await writeFile(
+      join(own, 'contentleader', 'credentials.json'),
+      JSON.stringify({ api_key: LOGIN_KEY, prefijo: null, workspace: null, guardada: '2026-11-13T18:00:00.000Z' }),
+      { mode: 0o600 },
+    );
     fake = await startFake({ validKeys: [] });
     try {
-      const r = await run(['marcas'], home, envFor(fake));
+      const r = await run(['marcas'], own, envFor(fake));
       assert.equal(r.code, 1);
       assert.equal(r.stdout, '');
       assert.ok(r.stderr.includes('La API key no es válida o fue revocada.'), r.stderr);
       assert.ok(r.stderr.includes('Si tu key fue revocada o ya no sirve, crea otra con: npx contentleader login'), r.stderr);
       assert.ok(!r.stderr.includes('Conecta tu cuenta con:'), r.stderr);
       assert.ok(!r.stderr.includes(LOGIN_KEY));
+      // Además manda la key guardada, que es justo la que se rechaza.
+      assert.equal(fake.seen.at(-1)?.headers.authorization, `Bearer ${LOGIN_KEY}`);
     } finally {
       await stop();
+      await rm(own, { recursive: true, force: true });
     }
   });
 

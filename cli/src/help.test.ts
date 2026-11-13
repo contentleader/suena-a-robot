@@ -46,6 +46,13 @@ test('la ayuda de cada comando trae uso, cada bandera y al menos un ejemplo', ()
   }
 });
 
+test('el primer ejemplo de brand-kit funciona sin cuenta; el de --guardar va después', () => {
+  const examples = commandSpec('brand-kit').examples;
+  assert.equal(examples[0], 'npx contentleader brand-kit https://sitio.mx');
+  assert.ok(!examples[0].includes('--guardar'));
+  assert.ok(examples.slice(1).some((e) => e.includes('--guardar')));
+});
+
 test('los ejemplos se pueden pegar en una terminal: sin <, > ni …', () => {
   for (const c of COMMANDS) {
     for (const e of c.examples) assert.ok(!/[<>…]/.test(e), `${c.name}: ${e}`);

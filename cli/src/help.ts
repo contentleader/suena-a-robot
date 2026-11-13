@@ -44,7 +44,9 @@ export const COMMANDS: readonly CommandSpec[] = [
       { name: 'guardar', type: 'boolean', description: 'Guarda el Brand Kit en tu cuenta (necesita API key).' },
       json,
     ],
-    examples: ['npx contentleader brand-kit https://tusitio.mx --guardar'],
+    // El primero va sin --guardar: es el que sale en la ayuda raíz y en el
+    // README, y brand-kit funciona sin cuenta; guardar sí la necesita.
+    examples: ['npx contentleader brand-kit https://sitio.mx', 'npx contentleader brand-kit https://sitio.mx --guardar'],
   },
   {
     name: 'generar',

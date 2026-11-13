@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const here = dirname(fileURLToPath(import.meta.url));
+const dist = join(here, '..', 'dist');
 
 function collect(dir) {
   const out = [];
@@ -28,5 +29,8 @@ if (files.length === 0) {
   console.error('No se encontró ningún *.test.js en dist/.');
   process.exit(1);
 }
-const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
+// Las pruebas de estos scripts (check-pack) corren con las del CLI para que
+// también pasen por la matriz de Node de CI.
+const scriptTests = readdirSync(here).filter((name) => name.endsWith('.test.mjs')).map((name) => join(here, name));
+const result = spawnSync(process.execPath, ['--test', ...files, ...scriptTests], { stdio: 'inherit' });
 process.exit(result.status ?? 1);

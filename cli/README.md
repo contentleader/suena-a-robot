@@ -26,7 +26,7 @@ Te muestra un enlace y un código: ábrelo, confirma que el código coincide y l
 |---|---|---|
 | `login` | Conecta tu cuenta de contentleader y guarda tu API key en este equipo. | `npx contentleader login` |
 | `suena-a-robot` | Detecta si un texto suena a robot y, si quieres, lo reescribe. También lee de stdin. | `npx contentleader suena-a-robot "Texto que quieres revisar" --reescribir` |
-| `brand-kit` | Arma un Brand Kit a partir de la URL de un sitio. | `npx contentleader brand-kit https://tusitio.mx --guardar` |
+| `brand-kit` | Arma un Brand Kit a partir de la URL de un sitio. Con `--guardar` lo guarda como marca en tu cuenta, y para eso necesitas cuenta. | `npx contentleader brand-kit https://sitio.mx` |
 | `generar` | Genera contenido para uno o varios canales a partir de un tema. | `npx contentleader generar --tema "Lanzamiento de otoño" --canales instagram,linkedin --esperar` |
 | `carrusel` | Genera un carrusel con sus láminas, caption y hashtags. | `npx contentleader carrusel --tema "5 errores al fijar precios" --plataformas tiktok,instagram --descargar ./carrusel` |
 | `marcas` | Lista las marcas de tu cuenta. | `npx contentleader marcas` |
