@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { saveCredentials } from './credentials.js';
 import { defaultHandlers, main, type Ctx } from './main.js';
 import { runLogin } from './commands/login.js';
+import { runSuenaARobot } from './commands/suena-a-robot.js';
 import { CliError, UsageError } from './errors.js';
 import { API_BASE } from './api-client.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, commandSpec } from './help.js';
@@ -290,4 +291,21 @@ test('el cliente de Ctx usa la key guardada, y la variable de entorno gana', asy
 
 test('defaultHandlers registra login con el flujo real', () => {
   assert.equal(defaultHandlers.login, runLogin);
+});
+
+test('defaultHandlers registra suena-a-robot', () => {
+  assert.equal(defaultHandlers['suena-a-robot'], runSuenaARobot);
+});
+
+test('Ctx.json refleja --json solo como bandera real', async () => {
+  const seen: boolean[] = [];
+  const handler = async (ctx: Ctx) => {
+    seen.push(ctx.json);
+    return 0;
+  };
+  const { deps } = memoryDeps();
+  await main(['marcas', '--json'], deps, { marcas: handler });
+  await main(['marcas'], deps, { marcas: handler });
+  await main(['suena-a-robot', '--', '--json'], deps, { 'suena-a-robot': handler });
+  assert.deepEqual(seen, [true, false, false]);
 });

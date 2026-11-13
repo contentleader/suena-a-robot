@@ -2,16 +2,22 @@ import { parseArgs } from './args.js';
 import type { Deps } from './deps.js';
 import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
 import { runLogin } from './commands/login.js';
+import { runSuenaARobot } from './commands/suena-a-robot.js';
 import { resolveApiKey } from './credentials.js';
 import { ApiError, CliError, UsageError, redact } from './errors.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, type CommandName } from './help.js';
 
-export type Ctx = { deps: Deps; client: ApiClient; baseUrl: string; argv: string[] };
+// `json` lo fija main mirando --json en argv: así los errores salen igual de
+// máquina-legibles que el éxito, sin que cada comando lo repita.
+export type Ctx = { deps: Deps; client: ApiClient; baseUrl: string; argv: string[]; json: boolean };
 export type Handler = (ctx: Ctx) => Promise<number>;
 
 // Los comandos reales; bin.ts los pasa a main. main no los tiene por omisión
 // para que sus pruebas ejerciten el despacho sin tocar red ni disco.
-export const defaultHandlers: Partial<Record<CommandName, Handler>> = { login: runLogin };
+export const defaultHandlers: Partial<Record<CommandName, Handler>> = {
+  login: runLogin,
+  'suena-a-robot': runSuenaARobot,
+};
 
 export async function main(
   argv: string[],
@@ -37,6 +43,16 @@ export async function main(
     return 2;
   }
 
+  // Se lee con el mismo parser que usa el comando, para que `--canal --json`
+  // (donde --json es el valor de --canal) o un `--json` tras "--" no cuenten.
+  // Si el parseo falla, el error de uso sale como texto de todos modos.
+  let json = false;
+  try {
+    json = parseArgs(rest, spec.flags).booleans.json === true;
+  } catch {
+    /* lo reporta el try de abajo */
+  }
+
   try {
     // parseArgs ya ignora lo que viene después de "--": así
     // `suena-a-robot -- --help` es texto y no ayuda.
@@ -58,16 +74,24 @@ export async function main(
       getKey: () => resolveApiKey(deps),
       version: deps.version,
     });
-    return await handler({ deps, client, baseUrl, argv: rest });
+    return await handler({ deps, client, baseUrl, argv: rest, json });
   } catch (e) {
-    return reportError(e, spec.name, deps);
+    return reportError(e, spec.name, deps, json);
   }
 }
 
-function reportError(e: unknown, command: CommandName, deps: Deps): number {
+function reportError(e: unknown, command: CommandName, deps: Deps, json: boolean): number {
   if (e instanceof UsageError) {
     deps.stderr.write(`Error: ${redact(e.message)}\nPrueba: npx contentleader ${command} --help\n`);
     return 2;
+  }
+  if (e instanceof ApiError && json) {
+    // Con --json el error es JSON y nada más: sin el formato humano ni el
+    // consejo de login. stdout no se toca.
+    const error: { code: string; message: string; signup_url?: string } = { code: e.code, message: e.message };
+    if (e.signupUrl) error.signup_url = e.signupUrl;
+    deps.stderr.write(redact(JSON.stringify({ error })) + '\n');
+    return 1;
   }
   if (e instanceof ApiError) {
     deps.stderr.write(`Error: ${redact(e.message)}\n`);

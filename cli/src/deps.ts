@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { UsageError } from './errors.js';
+import { CliError } from './errors.js';
 
 // Todo lo que toca el mundo exterior entra por aquí, para que las pruebas lo
 // reemplacen sin red, sin terminal y sin el directorio real del usuario.
@@ -31,7 +31,7 @@ async function readStdin(maxBytes: number): Promise<string> {
     size += buf.length;
     // Se corta apenas se rebasa el tope: no tiene caso leer un archivo enorme
     // completo para que la API lo rechace después.
-    if (size > maxBytes) throw new UsageError('El texto que llegó por stdin es demasiado grande.');
+    if (size > maxBytes) throw new CliError('El texto es demasiado largo para leerlo de la entrada estándar.');
     chunks.push(buf);
   }
   return Buffer.concat(chunks).toString('utf8');
