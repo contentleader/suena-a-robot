@@ -2,6 +2,7 @@
   "name": "contentleader",
   "version": "0.1.0",
   "description": "Cliente de línea de comandos de contentleader",
+  "keywords": ["español", "contenido", "marketing", "cli", "ia"],
   "license": "MIT",
   "type": "module",
   "bin": { "contentleader": "dist/bin.js" },
@@ -13,8 +14,9 @@
     "directory": "cli"
   },
   "homepage": "https://github.com/contentleader/suena-a-robot#readme",
+  "bugs": { "url": "https://github.com/contentleader/suena-a-robot/issues" },
   "scripts": {
-    "build": "tsc -p .",
+    "build": "node scripts/clean-dist.mjs && tsc -p .",
     "test": "npm run build && node scripts/run-tests.mjs",
     "prepack": "npm run build"
   },

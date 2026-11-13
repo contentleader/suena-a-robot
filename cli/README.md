@@ -32,7 +32,7 @@ Te muestra un enlace y un código: ábrelo, confirma que el código coincide y l
 | `marcas` | Lista las marcas de tu cuenta. | `npx contentleader marcas` |
 | `trabajo` | Consulta un trabajo por su id y, si es un carrusel listo, descarga sus imágenes. | `npx contentleader trabajo 9b8a7c6d-1234-4abc-8def-0123456789ab --descargar ./carrusel` |
 
-Cada comando acepta `--help` con todas sus opciones. Con `--json`, la salida es solo JSON, lista para otro programa o para un agente.
+Cada comando acepta `--help` con todas sus opciones. Con `--json`, la salida es solo JSON, lista para otro programa o para un agente. Si algo falla, stdout queda vacío: los errores de la API salen en stderr como JSON (`{"error":{"code":…,"message":…}}`) y los demás (de uso, de red o de descarga) salen en stderr como texto. Un trabajo que terminó en `fallido` no es un error del CLI: su JSON sale en stdout, con su `mensaje`, y el código de salida es `1`.
 
 Un carrusel con `--descargar` guarda un PNG por lámina y plataforma (`tiktok/lamina-01.png`, `instagram/lamina-01.png`, …) y el texto para publicarlo en `caption.txt`. Si la descarga falla, el carrusel ya existe: el mensaje te dice cómo bajarlo con `trabajo <id> --descargar` sin pedir otro.
 
@@ -47,7 +47,7 @@ Un carrusel con `--descargar` guarda un PNG por lámina y plataforma (`tiktok/la
 | Linux y macOS | `$XDG_CONFIG_HOME/contentleader/credentials.json`, o `~/.config/contentleader/credentials.json` si no defines la variable |
 | Windows | `%APPDATA%\contentleader\credentials.json` |
 
-Para desconectar un equipo, borra ese archivo. Puedes revocar la key desde tu cuenta.
+Para desconectar un equipo, borra ese archivo. Para ver tus keys o revocar una: <https://contentleader.ai/agents>.
 
 ## Códigos de salida
 

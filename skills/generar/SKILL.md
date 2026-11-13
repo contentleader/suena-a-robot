@@ -135,7 +135,7 @@ npx contentleader trabajo 9b8a7c6d-1234-4abc-8def-0123456789ab --json
 
 Usa `--brand <id>` para elegir la marca; `npx contentleader marcas --json` las lista. Sin `--esperar`, `generar` regresa en cuanto el trabajo existe, con su id. Si las imágenes todavía no llegan, vuelve a correr `trabajo <id> --json` más tarde.
 
-Con `--json`, stdout trae solo el JSON del trabajo. Un error de la API sale en stderr como JSON (`{"error":{"code":…,"message":…,"signup_url":…}}`); los demás errores (de uso, de red o de la espera) salen en stderr como texto. En cualquier error stdout queda vacío.
+Con `--json`, stdout trae solo el JSON del trabajo. Un error de la API sale en stderr como JSON (`{"error":{"code":…,"message":…,"signup_url":…}}`); los demás errores (de uso, de red o de la espera) salen en stderr como texto. En cualquier error stdout queda vacío. Un trabajo `fallido` no es un error del CLI: su JSON sale en stdout con su `mensaje`, y el comando termina con código 1.
 
 Para la key: el CLI usa `CONTENTLEADER_API_KEY` si está definida y, si no, la que guarda `login`. Los `curl` de arriba, en cambio, solo ven la variable `CONTENTLEADER_API_KEY`: si la variable está vacía, `npx contentleader marcas` te dice sin gastar nada si hay una key guardada, y si la hay usa los comandos del CLI en vez de los `curl`. Si no hay ninguna, conecta la cuenta con:
 

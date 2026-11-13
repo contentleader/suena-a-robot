@@ -1,5 +1,5 @@
 import { parseArgs } from '../args.js';
-import { UsageError } from '../errors.js';
+import { ApiError, CliError, NetworkError, UsageError } from '../errors.js';
 import { commandSpec } from '../help.js';
 import type { Ctx } from '../main.js';
 import { printJson, renderBrandKit, type PublicBrandKit } from '../output.js';
@@ -7,6 +7,11 @@ import { printJson, renderBrandKit, type PublicBrandKit } from '../output.js';
 // Leer el sitio y pasarlo por un modelo puede tomar hasta ~50 s; el plazo
 // normal de 30 s cortaría una petición que sí iba a terminar.
 const READ_TIMEOUT_MS = 90_000;
+
+// Con --guardar, una falla sin respuesta de la API (corte, plazo, una página
+// del proxy) no dice si la marca alcanzó a guardarse. "Intenta de nuevo"
+// podría dejar la marca dos veces o toparse con el límite de marcas del plan.
+const NOT_SURE_SAVED = 'No sabemos si tu marca se alcanzó a guardar. Antes de repetir, revisa con: npx contentleader marcas';
 
 export async function runBrandKit(ctx: Ctx): Promise<number> {
   const { deps, client } = ctx;
@@ -22,10 +27,19 @@ export async function runBrandKit(ctx: Ctx): Promise<number> {
   // La URL va tal cual: el servidor la normaliza y es quien aplica la
   // protección contra direcciones privadas (SSRF); duplicarlo aquí solo
   // sembraría reglas que se desincronizan.
-  const kit = await client.request<PublicBrandKit>('POST', '/brand-kit-desde-url', {
-    body: { url: args.positionals[0], guardar: args.booleans.guardar === true },
-    timeoutMs: READ_TIMEOUT_MS,
-  });
+  const guardar = args.booleans.guardar === true;
+  let kit: PublicBrandKit;
+  try {
+    kit = await client.request<PublicBrandKit>('POST', '/brand-kit-desde-url', {
+      body: { url: args.positionals[0], guardar },
+      timeoutMs: READ_TIMEOUT_MS,
+    });
+  } catch (e) {
+    if (guardar && (e instanceof NetworkError || (e instanceof ApiError && !e.hadEnvelope))) {
+      throw new CliError(NOT_SURE_SAVED);
+    }
+    throw e;
+  }
 
   if (ctx.json) printJson(deps, kit);
   else deps.stdout.write(renderBrandKit(kit));

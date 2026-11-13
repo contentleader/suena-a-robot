@@ -373,7 +373,7 @@ describe('aceptación con el binario compilado', opts, () => {
     fake = undefined;
   };
 
-  test('--help (criterio 3): salida 0, los siete comandos con su ejemplo y stderr vacío', async () => {
+  test('--help: salida 0, los siete comandos con su ejemplo y stderr vacío', async () => {
     const r = await run(['--help'], home, {});
     assert.equal(r.code, 0);
     assert.equal(r.stderr, '');
@@ -383,7 +383,7 @@ describe('aceptación con el binario compilado', opts, () => {
     }
   });
 
-  test('login (criterio 5): guarda la key con 0600, sin que salga en pantalla, y marcas la usa; la variable gana', async () => {
+  test('login: guarda la key con 0600, sin que salga en pantalla, y marcas la usa; la variable gana', async () => {
     fake = await startFake({ validKeys: [LOGIN_KEY, OTHER_KEY] });
     try {
       const login = await run(['login'], home, envFor(fake));
@@ -457,7 +457,7 @@ describe('aceptación con el binario compilado', opts, () => {
     }
   });
 
-  test('carrusel --descargar (criterio 6): PNG del tamaño de cada plataforma, caption y el id en stderr', async () => {
+  test('carrusel --descargar: PNG del tamaño de cada plataforma, caption y el id en stderr', async () => {
     fake = await startFake({ validKeys: [OTHER_KEY] });
     const out = join(await mkdtemp(join(tmpdir(), 'cl-accept-out-')), 'c');
     const empty = await mkdtemp(join(tmpdir(), 'cl-accept-home-'));

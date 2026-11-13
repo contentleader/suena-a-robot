@@ -30,7 +30,8 @@ async function setup(opts: { reply?: () => Response; stderrIsTTY?: boolean } = {
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: init?.body ? JSON.parse(String(init.body)) : {},
     });
-    return Promise.resolve(opts.reply ? opts.reply() : jsonResponse(200, KIT));
+    // `reply` puede lanzar: así se simula un corte de red o un plazo vencido.
+    return Promise.resolve().then(() => (opts.reply ? opts.reply() : jsonResponse(200, KIT)));
   }) as typeof fetch;
   return {
     ...m,
@@ -274,6 +275,53 @@ test('la lectura del sitio espera hasta 90 s', async () => {
     assert.deepEqual(seen, [90_000]);
   } finally {
     spy.mock.restore();
+    await s.cleanup();
+  }
+});
+
+const NOT_SURE = 'No sabemos si tu marca se alcanzó a guardar. Antes de repetir, revisa con: npx contentleader marcas';
+
+// Fallos en los que el servidor pudo haber guardado la marca sin que llegara la respuesta.
+const ambiguousReplies: Array<[string, () => Response]> = [
+  ['corte de red', () => { throw new TypeError('fetch failed'); }],
+  ['plazo vencido', () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); }],
+  ['502 del proxy en HTML', () => new Response('<html>Bad gateway</html>', { status: 502 })],
+  ['200 ilegible', () => new Response('<html>hola</html>', { status: 200 })],
+  ['4xx sin sobre', () => new Response('nada', { status: 404 })],
+];
+
+test('--guardar con una falla sin respuesta de la API: no invita a repetir, manda a revisar las marcas', async () => {
+  for (const [name, reply] of ambiguousReplies) {
+    for (const extra of [[], ['--json']]) {
+      const s = await setup({ reply });
+      try {
+        assert.equal(await s.run('pan.mx', '--guardar', ...extra), 1, name);
+        assert.equal(s.err(), `Error: ${NOT_SURE}\n`, name);
+        assert.equal(s.out(), '', name);
+      } finally {
+        await s.cleanup();
+      }
+    }
+  }
+});
+
+test('--guardar con un error de la API con su sobre: el mensaje de la API, sin la duda', async () => {
+  const s = await setup({ reply: () => jsonResponse(500, { error: { code: 'internal', message: 'Algo falló de nuestro lado.' } }) });
+  try {
+    assert.equal(await s.run('pan.mx', '--guardar'), 1);
+    assert.ok(s.err().startsWith('Error: Algo falló de nuestro lado.\n'));
+    assert.ok(!s.err().includes('No sabemos'));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('sin --guardar, la misma falla de red dice lo de siempre', async () => {
+  const s = await setup({ reply: () => { throw new TypeError('fetch failed'); } });
+  try {
+    assert.equal(await s.run('pan.mx'), 1);
+    assert.equal(s.err(), 'Error: No pudimos conectar con la API de contentleader. Revisa tu conexión e intenta de nuevo.\n');
+  } finally {
     await s.cleanup();
   }
 });

@@ -1,8 +1,9 @@
 // Descarga de un carrusel listo: un PNG por lámina y plataforma, más el caption.
 //
-// Se bajan los PNG sueltos y no los zip porque el criterio 6 pide PNG, y
-// descomprimir un zip exigiría una dependencia o un lector propio. Los zip se
-// siguen mostrando como enlaces para quien los prefiera.
+// Se bajan los PNG sueltos y no los zip porque lo que la persona sube a cada
+// red es un PNG por lámina, y descomprimir un zip exigiría una dependencia o un
+// lector propio. Los zip se siguen mostrando como enlaces para quien los
+// prefiera.
 //
 // Los nombres de archivo salen de la posición de la lámina y de una lista fija
 // de plataformas, jamás de la URL ni de una llave que mande el servidor: una
