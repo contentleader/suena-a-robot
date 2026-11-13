@@ -79,6 +79,14 @@ test('comando desconocido: salida 2 con pista', async () => {
   assert.equal(out(), '');
 });
 
+test('comando desconocido: lo escrito pasa por redact', async () => {
+  const { deps, err } = memoryDeps();
+  const typed = fakeKey('ABCDEFGHIJKL0123');
+  assert.equal(await main([typed], deps), 2);
+  assert.ok(!err().includes(typed));
+  assert.match(err(), /Comando desconocido: \[redacted\]/);
+});
+
 test('UsageError del handler: salida 2 y sugiere la ayuda del comando', async () => {
   const { deps, err } = memoryDeps();
   const code = await main(['generar'], deps, {

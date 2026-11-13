@@ -197,6 +197,19 @@ test('TimeoutError: NetworkError con los segundos del plazo', async () => {
   });
 });
 
+test('TimeoutError al leer el cuerpo: también dice que la API tardó', async () => {
+  const { client } = setup(() => {
+    const res = jsonResponse(200, {});
+    Object.defineProperty(res, 'text', { value: () => Promise.reject(new DOMException('timed out', 'TimeoutError')) });
+    return res;
+  });
+  await assert.rejects(client.request('GET', '/marcas'), (e: unknown) => {
+    assert.ok(e instanceof NetworkError);
+    assert.equal(e.message, 'La API tardó más de 30 s en responder.');
+    return true;
+  });
+});
+
 test('timeoutMs por petición manda sobre el predeterminado y se pasa como señal', async () => {
   const { client, calls } = setup(() => Promise.reject(new DOMException('timed out', 'TimeoutError')));
   await assert.rejects(client.request('POST', '/generar', { timeoutMs: 90_000 }), (e: unknown) => {
@@ -225,6 +238,8 @@ test('resolveBaseUrl: acepta solo localhost, 127.0.0.1 y [::1], sin diagonal fin
   assert.equal(r('http://127.0.0.1:8787/v1'), 'http://127.0.0.1:8787/v1');
   assert.equal(r('http://[::1]:8787/v1'), 'http://[::1]:8787/v1');
   assert.equal(r('https://localhost/v1'), 'https://localhost/v1');
+  // El esquema y el host no distinguen mayúsculas.
+  assert.equal(r('HTTP://LOCALHOST:1/v1'), 'http://localhost:1/v1');
 });
 
 test('resolveBaseUrl: rechaza hosts ajenos, parecidos y credenciales en la URL', () => {
@@ -234,6 +249,8 @@ test('resolveBaseUrl: rechaza hosts ajenos, parecidos y credenciales en la URL',
     'https://api.contentleader.ai/v1',
     'http://localhost@evil.example/v1',
     'http://localhost.evil.example/v1',
+    'http://127.0.0.1.evil.example/v1',
+    'http://localhost./v1',
     'http://user:pass@localhost:8787/v1',
     'http://user@localhost:8787/v1',
     'ftp://localhost/v1',

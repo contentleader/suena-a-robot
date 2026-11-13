@@ -45,3 +45,9 @@ test('la ayuda de cada comando trae uso, cada bandera y al menos un ejemplo', ()
     for (const e of c.examples) assert.ok(help.includes(e), c.name);
   }
 });
+
+test('los ejemplos se pueden pegar en una terminal: sin <, > ni …', () => {
+  for (const c of COMMANDS) {
+    for (const e of c.examples) assert.ok(!/[<>…]/.test(e), `${c.name}: ${e}`);
+  }
+});

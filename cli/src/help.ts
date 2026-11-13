@@ -87,7 +87,7 @@ export const COMMANDS: readonly CommandSpec[] = [
       json,
       { name: 'descargar', type: 'string', valueName: 'dir', description: 'Carpeta donde guardar las imágenes de un carrusel listo.' },
     ],
-    examples: ['npx contentleader trabajo <id> --descargar ./carrusel'],
+    examples: ['npx contentleader trabajo 9b8a7c6d-1234-4abc-8def-0123456789ab --descargar ./carrusel'],
   },
 ];
 

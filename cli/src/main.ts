@@ -27,7 +27,7 @@ export async function main(
 
   const spec = COMMANDS.find((c) => c.name === first);
   if (!spec) {
-    deps.stderr.write(`Comando desconocido: ${first}\nPrueba: npx contentleader --help\n`);
+    deps.stderr.write(`Comando desconocido: ${redact(first)}\nPrueba: npx contentleader --help\n`);
     return 2;
   }
 

@@ -66,6 +66,19 @@ export function createApiClient(opts: {
       // inválida y daría 401 hasta en las rutas que funcionan sin key.
       if (key) headers.Authorization = `Bearer ${key}`;
 
+      // El plazo puede vencer en cualquiera de las dos esperas: al recibir los
+      // encabezados o al leer el cuerpo. En las llamadas lentas, decir "no
+      // pudimos conectar" invita a repetir una petición que gasta cuota.
+      const failure = (e: unknown): NetworkError => {
+        // Nunca se propaga el error original: su texto puede traer la URL o
+        // cabeceras, y la key viaja en una.
+        const name = e instanceof Error ? e.name : '';
+        if (name === 'TimeoutError' || name === 'AbortError') {
+          return new NetworkError(`La API tardó más de ${Math.round(timeoutMs / 1000)} s en responder.`);
+        }
+        return new NetworkError('No pudimos conectar con la API de contentleader. Revisa tu conexión e intenta de nuevo.');
+      };
+
       let res: Response;
       try {
         res = await opts.fetch(`${opts.baseUrl}${path}`, {
@@ -77,20 +90,14 @@ export function createApiClient(opts: {
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (e) {
-        // Nunca se propaga el error original: su texto puede traer la URL o
-        // cabeceras, y la key viaja en una.
-        const name = e instanceof Error ? e.name : '';
-        if (name === 'TimeoutError' || name === 'AbortError') {
-          throw new NetworkError(`La API tardó más de ${Math.round(timeoutMs / 1000)} s en responder.`);
-        }
-        throw new NetworkError('No pudimos conectar con la API de contentleader. Revisa tu conexión e intenta de nuevo.');
+        throw failure(e);
       }
 
       let text: string;
       try {
         text = await res.text();
-      } catch {
-        throw new NetworkError('No pudimos conectar con la API de contentleader. Revisa tu conexión e intenta de nuevo.');
+      } catch (e) {
+        throw failure(e);
       }
       const keySent = key !== null;
       let parsed: unknown;
