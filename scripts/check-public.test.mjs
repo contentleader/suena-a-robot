@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, symlink, chmod } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkText, scanRepo } from './check-public.mjs';
@@ -64,10 +66,89 @@ test('scanRepo salta .git, node_modules, dist y binarios', async () => {
   assert.deepEqual(findings, [{ path: 'a/b.md', line: 1, rule: 'service_role' }]);
 });
 
-test('scanRepo salta un archivo binario sin extensión conocida sin tronar', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'check-public-'));
-  await writeFile(join(root, 'blob'), Buffer.from([0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28]));
+async function tmp() {
+  return mkdtemp(join(tmpdir(), 'check-public-'));
+}
+
+test('un byte UTF-8 inválido no esconde una palabra prohibida', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), Buffer.concat([Buffer.from('hola service_role '), Buffer.from([0xff])]));
+  assert.deepEqual(await scanRepo(root), [{ path: 'a.md', line: 1, rule: 'service_role' }]);
+});
+
+test('un \\0 antes de una llave no esconde la llave', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.json'), Buffer.from('\0\nx cl_live_abcdefghijkl1234'));
+  assert.deepEqual(await scanRepo(root), [{ path: 'a.json', line: 2, rule: 'real-looking-key' }]);
+});
+
+test('UTF-16 con BOM se decodifica y se revisa (no queda limpio)', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'le.txt'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('un Zztercero', 'utf16le')]));
+  const be = Buffer.from('un Zztercero', 'utf16le').swap16();
+  await writeFile(join(root, 'be.txt'), Buffer.concat([Buffer.from([0xfe, 0xff]), be]));
+  const rules = (await scanRepo(root)).map((f) => `${f.path}:${f.rule}`).sort();
+  assert.deepEqual(rules, ['be.txt:zztercero', 'le.txt:zztercero']);
+});
+
+test('un archivo ilegible produce unreadable en línea 0', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('root lee todo');
+  const root = await tmp();
+  await writeFile(join(root, 'secreto.md'), 'x');
+  await chmod(join(root, 'secreto.md'), 0o000);
+  assert.deepEqual(await scanRepo(root), [{ path: 'secreto.md', line: 0, rule: 'unreadable' }]);
+});
+
+test('se siguen los symlinks a archivos y un symlink roto es unreadable', async () => {
+  const root = await tmp();
+  const outside = await tmp();
+  await writeFile(join(outside, 'real.md'), 'service_role\n');
+  await symlink(join(outside, 'real.md'), join(root, 'link.md'));
+  await symlink(join(root, 'no-existe'), join(root, 'roto.md'));
+  const rules = (await scanRepo(root)).map((f) => `${f.path}:${f.line}:${f.rule}`).sort();
+  assert.deepEqual(rules, ['link.md:1:service_role', 'roto.md:0:unreadable']);
+});
+
+test('no se entra a symlinks de directorios (sin ciclos ni salir del repo)', async () => {
+  const root = await tmp();
+  const outside = await tmp();
+  await writeFile(join(outside, 'x.md'), 'service_role\n');
+  await symlink(outside, join(root, 'dir'));
+  await symlink(root, join(root, 'ciclo'));
   assert.deepEqual(await scanRepo(root), []);
+});
+
+test('reglas más anchas: github_pat_ y llaves con guiones', () => {
+  assert.deepEqual(checkText('f', 'github_pat_' + 'A_1'.repeat(10)).map((f) => f.rule), ['github-token']);
+  assert.deepEqual(checkText('f', 'cl_live_abc-def_ghijklm').map((f) => f.rule), ['real-looking-key']);
+  assert.deepEqual(checkText('f', 'cl_live_xxxxxxxx'), []);
+});
+
+const SCRIPT = fileURLToPath(new URL('./check-public.mjs', import.meta.url));
+
+test('modo script: directorio sucio sale 1 con ruta:línea regla y sin el texto', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), 'ok\nAIza' + 'z'.repeat(35) + '\n');
+  const r = spawnSync(process.execPath, [SCRIPT, root], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, 'a.md:2 google-key\n');
+});
+
+test('modo script: directorio limpio sale 0 sin salida', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), 'limpio\n');
+  const r = spawnSync(process.execPath, [SCRIPT, root], { encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, '');
+});
+
+test('modo script invocado por un symlink también revisa', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), 'service_role\n');
+  const link = join(await tmp(), 'cp.mjs');
+  await symlink(SCRIPT, link);
+  const r = spawnSync(process.execPath, [link, root], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
 });
 
 test('el hallazgo no contiene el texto encontrado', () => {
