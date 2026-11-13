@@ -67,3 +67,57 @@ export function renderSuena(res: SuenaResponse): string {
   if (res.cta) lines.push('', oneLine(res.cta));
   return lines.join('\n') + '\n';
 }
+
+export type PublicBrandKit = {
+  marca: string;
+  propuesta: string;
+  audiencias: string[];
+  voz: { tono: string[]; trato: 'tú' | 'usted' | 'vos' };
+  palabras_si: string[];
+  palabras_no: string[];
+  colores: string[];
+  brand_kit_id: string | null;
+};
+
+export type PublicBrand = {
+  id: string;
+  nombre: string;
+  trato: 'tú' | 'usted' | 'vos';
+  por_defecto: boolean;
+  creada: string;
+};
+
+// El servidor acota los largos, pero un cliente no debe asumir que la lista
+// llegó bien formada: lo que no es arreglo cuenta como vacío.
+function list(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(oneLine) : [];
+}
+
+export function renderBrandKit(kit: PublicBrandKit): string {
+  const tono = list(kit.voz?.tono);
+  const lines = [`Marca: ${oneLine(kit.marca)}`, `Propuesta: ${oneLine(kit.propuesta)}`];
+  const audiencias = list(kit.audiencias);
+  if (audiencias.length > 0) lines.push('Audiencias:', ...audiencias.map((a) => `  - ${a}`));
+  lines.push(`Voz: ${tono.join(', ')} · trato ${oneLine(kit.voz?.trato)}`);
+  // Una lista vacía (los colores pueden venir sin nada) no deja un rótulo solo.
+  for (const [label, values] of [
+    ['Palabras que sí', list(kit.palabras_si)],
+    ['Palabras que no', list(kit.palabras_no)],
+    ['Colores', list(kit.colores)],
+  ] as const) {
+    if (values.length > 0) lines.push(`${label}: ${values.join(', ')}`);
+  }
+  if (kit.brand_kit_id) lines.push('', `Guardada como marca ${oneLine(kit.brand_kit_id)}.`);
+  return lines.join('\n') + '\n';
+}
+
+export function renderMarcas(marcas: PublicBrand[]): string {
+  if (marcas.length === 0) {
+    return 'Tu workspace todavía no tiene marcas. Crea una en https://contentleader.ai/brand.\n';
+  }
+  return (
+    marcas
+      .map((m) => `${oneLine(m.id)}  ${oneLine(m.nombre)}  (${oneLine(m.trato)})${m.por_defecto ? ' · por defecto' : ''}`)
+      .join('\n') + '\n'
+  );
+}

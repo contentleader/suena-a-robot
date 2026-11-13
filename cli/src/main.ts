@@ -2,6 +2,8 @@ import { parseArgs } from './args.js';
 import type { Deps } from './deps.js';
 import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
 import { runLogin } from './commands/login.js';
+import { runBrandKit } from './commands/brand-kit.js';
+import { runMarcas } from './commands/marcas.js';
 import { runSuenaARobot } from './commands/suena-a-robot.js';
 import { resolveApiKey } from './credentials.js';
 import { ApiError, CliError, UsageError, redact } from './errors.js';
@@ -17,6 +19,8 @@ export type Handler = (ctx: Ctx) => Promise<number>;
 export const defaultHandlers: Partial<Record<CommandName, Handler>> = {
   login: runLogin,
   'suena-a-robot': runSuenaARobot,
+  'brand-kit': runBrandKit,
+  marcas: runMarcas,
 };
 
 export async function main(

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { saveCredentials } from './credentials.js';
 import { defaultHandlers, main, type Ctx } from './main.js';
 import { runLogin } from './commands/login.js';
+import { runBrandKit } from './commands/brand-kit.js';
+import { runMarcas as runMarcasCommand } from './commands/marcas.js';
 import { runSuenaARobot } from './commands/suena-a-robot.js';
 import { CliError, UsageError } from './errors.js';
 import { API_BASE } from './api-client.js';
@@ -308,4 +310,9 @@ test('Ctx.json refleja --json solo como bandera real', async () => {
   await main(['marcas'], deps, { marcas: handler });
   await main(['suena-a-robot', '--', '--json'], deps, { 'suena-a-robot': handler });
   assert.deepEqual(seen, [true, false, false]);
+});
+
+test('defaultHandlers registra brand-kit y marcas', () => {
+  assert.equal(defaultHandlers['brand-kit'], runBrandKit);
+  assert.equal(defaultHandlers.marcas, runMarcasCommand);
 });
