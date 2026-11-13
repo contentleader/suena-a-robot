@@ -4,7 +4,7 @@ import { ApiError, NetworkError, UsageError } from './errors.js';
 export const API_BASE = 'https://api.contentleader.ai/v1';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+export const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 // CONTENTLEADER_API_URL existe para desarrollar contra una API local. Aceptar
 // cualquier host dejaría que una variable de entorno ajena (un .env copiado,

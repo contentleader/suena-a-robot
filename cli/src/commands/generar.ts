@@ -3,8 +3,8 @@ import { UsageError } from '../errors.js';
 import { commandSpec } from '../help.js';
 import { asJobView, isFinal, waitForJob } from '../jobs.js';
 import type { Ctx } from '../main.js';
-import { oneLine, printJson } from '../output.js';
-import { reportJob } from './trabajo.js';
+import { oneLine } from '../output.js';
+import { reportCreated, reportJob } from './trabajo.js';
 
 // El servidor espera a lo más 50 s aunque se pida 60; el plazo de la petición
 // deja margen sobre eso para que no la corte un instante antes de contestar.
@@ -47,11 +47,7 @@ export async function runGenerar(ctx: Ctx): Promise<number> {
   );
 
   if (!esperar) {
-    if (ctx.json) printJson(deps, created);
-    else {
-      const id = oneLine(created.trabajo_id);
-      deps.stdout.write(`Trabajo creado: ${id} (${oneLine(created.estado)}).\nConsúltalo con: npx contentleader trabajo ${id}\n`);
-    }
+    reportCreated(ctx, created);
     return 0;
   }
 

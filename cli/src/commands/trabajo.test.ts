@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultHandlers, main } from '../main.js';
-import { carruselListo, fakeKey, generarListo, JOB_ID, jobView, jsonResponse, memoryDeps, scriptedFetch } from '../test-support.js';
+import { access, readdir } from 'node:fs/promises';
+import { carruselListo, fakeKey, generarListo, JOB_ID, jobView, jsonResponse, memoryDeps, pngResponseFor, scriptedFetch, withImages } from '../test-support.js';
 
 type Reply = Response | (() => Response);
 
@@ -15,9 +16,12 @@ async function setup(get: Reply[]) {
     homedir: () => root,
   });
   const api = scriptedFetch({ get });
-  m.deps.fetch = api.fetch;
+  const routed = withImages(api.fetch);
+  m.deps.fetch = routed.fetch;
   return {
     ...m,
+    root,
+    imageCalls: routed.imageCalls,
     calls: api.calls,
     run: (...argv: string[]) => main(['trabajo', ...argv], m.deps, defaultHandlers),
     cleanup: () => rm(root, { recursive: true, force: true }),
@@ -197,6 +201,82 @@ test('un tipo desconocido escapa también las marcas de dirección en el JSON', 
     assert.equal(await s.run(JOB_ID), 0);
     assert.ok(!s.out().includes('\u202e'));
     assert.equal(JSON.parse(s.out()).nota, 'a\u202Eb');
+  } finally {
+    await s.cleanup();
+  }
+});
+
+const exists = (p: string) => access(p).then(() => true, () => false);
+
+test('trabajo <id> --descargar con un carrusel listo: descarga con una sola petición GET y ninguna POST', async () => {
+  const s = await setup([() => jsonResponse(200, carruselListo())]);
+  const dir = join(s.root, 'salida');
+  try {
+    assert.equal(await s.run(JOB_ID, '--descargar', dir), 0);
+    assert.equal(s.calls.length, 1);
+    assert.equal(s.calls[0].method, 'GET');
+    assert.equal(s.calls.filter((c) => c.method === 'POST').length, 0);
+    assert.deepEqual((await readdir(dir)).sort(), ['caption.txt', 'instagram', 'tiktok']);
+    assert.match(s.out(), /1\. gancho: /);
+    assert.ok(s.out().includes('tiktok/lamina-01.png'));
+    for (const c of s.imageCalls) assert.equal((c.init as RequestInit).headers, undefined);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('trabajo --descargar con un trabajo de generar o en proceso: error y nada escrito', async () => {
+  for (const body of [generarListo(), jobView('procesando', {}, 'carrusel'), jobView('en_cola', {}, 'carrusel')]) {
+    const s = await setup([() => jsonResponse(200, body)]);
+    const dir = join(s.root, 'salida');
+    try {
+      assert.equal(await s.run(JOB_ID, '--descargar', dir), 1);
+      assert.ok(s.err().length > 0);
+      assert.equal(s.imageCalls.length, 0);
+      assert.equal(await exists(dir), false);
+    } finally {
+      await s.cleanup();
+    }
+  }
+});
+
+test('trabajo --descargar con un trabajo fallido: sale 1 con el mensaje y no escribe nada', async () => {
+  const mensaje = 'El carrusel falló. No se descontó de tu cuota; intenta de nuevo.';
+  const s = await setup([() => jsonResponse(200, jobView('fallido', { mensaje }, 'carrusel'))]);
+  const dir = join(s.root, 'salida');
+  try {
+    assert.equal(await s.run(JOB_ID, '--descargar', dir), 1);
+    assert.ok(s.err().includes(mensaje));
+    assert.equal(await exists(dir), false);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('trabajo --descargar vacío es error de uso; con --json los archivos van a stderr', async () => {
+  const s = await setup([() => jsonResponse(200, carruselListo())]);
+  const dir = join(s.root, 'salida');
+  try {
+    assert.equal(await s.run(JOB_ID, '--descargar', ''), 2);
+    assert.equal(s.calls.length, 0);
+    assert.equal(await s.run(JOB_ID, '--descargar', dir, '--json'), 0);
+    assert.deepEqual(JSON.parse(s.out()), carruselListo());
+    assert.match(s.err(), /caption\.txt/);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('trabajo --descargar: si la bajada falla, el error dice cómo repetirla sin pedir otro carrusel', async () => {
+  const s = await setup([() => jsonResponse(200, carruselListo())]);
+  s.deps.fetch = withImages(scriptedFetch({ get: [() => jsonResponse(200, carruselListo())] }).fetch, {
+    image: (url, n) => (n === 3 ? new Response('x', { status: 500 }) : pngResponseFor(url)),
+  }).fetch;
+  const dir = join(s.root, 'salida');
+  try {
+    assert.equal(await s.run(JOB_ID, '--descargar', dir), 1);
+    assert.ok(s.err().includes('no gastaste otra generación'));
+    assert.ok(s.err().includes(`npx contentleader trabajo ${JOB_ID} --descargar ${dir}`));
   } finally {
     await s.cleanup();
   }

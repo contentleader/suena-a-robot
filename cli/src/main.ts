@@ -3,6 +3,7 @@ import type { Deps } from './deps.js';
 import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
 import { runLogin } from './commands/login.js';
 import { runBrandKit } from './commands/brand-kit.js';
+import { runCarrusel } from './commands/carrusel.js';
 import { runGenerar } from './commands/generar.js';
 import { runMarcas } from './commands/marcas.js';
 import { runSuenaARobot } from './commands/suena-a-robot.js';
@@ -24,6 +25,7 @@ export const defaultHandlers: Partial<Record<CommandName, Handler>> = {
   'brand-kit': runBrandKit,
   marcas: runMarcas,
   generar: runGenerar,
+  carrusel: runCarrusel,
   trabajo: runTrabajo,
 };
 

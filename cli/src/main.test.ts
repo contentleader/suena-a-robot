@@ -14,6 +14,7 @@ import { CliError, UsageError } from './errors.js';
 import { API_BASE } from './api-client.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, commandSpec } from './help.js';
 import { fakeKey, jsonResponse, memoryDeps } from './test-support.js';
+import { runCarrusel } from './commands/carrusel.js';
 import { runGenerar } from './commands/generar.js';
 import { runTrabajo } from './commands/trabajo.js';
 
@@ -322,4 +323,8 @@ test('defaultHandlers registra brand-kit y marcas', () => {
 test('defaultHandlers registra generar y trabajo', () => {
   assert.equal(defaultHandlers.generar, runGenerar);
   assert.equal(defaultHandlers.trabajo, runTrabajo);
+});
+
+test('defaultHandlers registra carrusel', () => {
+  assert.equal(defaultHandlers.carrusel, runCarrusel);
 });

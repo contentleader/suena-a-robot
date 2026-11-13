@@ -141,3 +141,47 @@ export function scriptedFetch(script: { post?: Reply[]; get?: Reply[] }): { fetc
   };
   return { fetch: impl as typeof fetch, calls };
 }
+
+/** Firma PNG + chunk IHDR con las medidas: lo justo para que una prueba las lea de vuelta. */
+export function makePng(width: number, height: number): Buffer {
+  const buf = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
+  buf.writeUInt32BE(13, 8);
+  buf.write('IHDR', 12, 'ascii');
+  buf.writeUInt32BE(width, 16);
+  buf.writeUInt32BE(height, 20);
+  buf[24] = 8; // profundidad de bits
+  buf[25] = 2; // color verdadero
+  return buf;
+}
+
+/** El PNG que sirve el host de imágenes de mentira: TikTok 1080×1920, Instagram 1080×1440. */
+export function pngResponseFor(url: string): Response {
+  const tiktok = new URL(url).pathname.includes('tiktok');
+  return new Response(new Uint8Array(tiktok ? makePng(1080, 1920) : makePng(1080, 1440)), { status: 200 });
+}
+
+export type ImageCall = { url: string; init: RequestInit | undefined };
+
+/**
+ * Reparte el `fetch` entre la API (el que se le pasa) y los hosts de imágenes
+ * de mentira, y anota las peticiones de imágenes para poder revisar qué
+ * cabeceras llevaron. `image` decide la respuesta de cada URL de imagen.
+ */
+export function withImages(
+  api: typeof fetch,
+  opts: {
+    isApi?: (url: string) => boolean;
+    image?: (url: string, n: number) => Response | Promise<Response>;
+  } = {},
+): { fetch: typeof fetch; imageCalls: ImageCall[] } {
+  const imageCalls: ImageCall[] = [];
+  const isApi = opts.isApi ?? ((url: string) => url.startsWith('https://api.contentleader.ai/'));
+  const impl = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const url = String(input);
+    if (isApi(url)) return api(input, init);
+    imageCalls.push({ url, init });
+    return Promise.resolve((opts.image ?? pngResponseFor)(url, imageCalls.length));
+  };
+  return { fetch: impl as typeof fetch, imageCalls };
+}
