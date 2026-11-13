@@ -1,6 +1,7 @@
 import { parseArgs } from './args.js';
 import type { Deps } from './deps.js';
 import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
+import { resolveApiKey } from './credentials.js';
 import { ApiError, CliError, UsageError, redact } from './errors.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, type CommandName } from './help.js';
 
@@ -49,8 +50,7 @@ export async function main(
     const client = createApiClient({
       baseUrl,
       fetch: deps.fetch,
-      // Provisional: la resolución completa de la key (archivo guardado) llega con `login`.
-      getKey: () => Promise.resolve(deps.env.CONTENTLEADER_API_KEY?.trim() || null),
+      getKey: () => resolveApiKey(deps),
       version: deps.version,
     });
     return await handler({ deps, client, baseUrl, argv: rest });

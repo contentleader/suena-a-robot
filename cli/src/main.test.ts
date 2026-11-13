@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { saveCredentials } from './credentials.js';
 import { main, type Ctx } from './main.js';
 import { CliError, UsageError } from './errors.js';
 import { API_BASE } from './api-client.js';
@@ -258,4 +262,27 @@ test('CONTENTLEADER_API_URL ajena: error de uso (salida 2) y el handler no corre
 test('la ayuda funciona aunque CONTENTLEADER_API_URL sea inválida', async () => {
   const t = memoryDeps({ env: { CONTENTLEADER_API_URL: 'https://evil.example/v1' } });
   assert.equal(await main(['marcas', '--help'], t.deps), 0);
+});
+
+test('el cliente de Ctx usa la key guardada, y la variable de entorno gana', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'cl-main-'));
+  try {
+    const { deps } = memoryDeps({ env: { XDG_CONFIG_HOME: root }, homedir: () => root });
+    const seen: boolean[] = [];
+    const handler = async (ctx: Ctx) => {
+      seen.push(await ctx.client.hasKey());
+      return 0;
+    };
+    await main(['marcas'], deps, { marcas: handler });
+    await saveCredentials(deps, {
+      api_key: fakeKey('STORED000001'),
+      prefijo: null,
+      workspace: null,
+      guardada: '2026-11-13T00:00:00.000Z',
+    });
+    await main(['marcas'], deps, { marcas: handler });
+    assert.deepEqual(seen, [false, true]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
