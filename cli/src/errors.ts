@@ -49,8 +49,26 @@ export class ApiError extends Error {
   }
 }
 
+// Valores que no tienen forma reconocible pero no deben salir nunca (el código
+// de dispositivo del login: quien lo tenga puede canjearlo por una key). Un
+// valor corto se ignora: sustituirlo tacharía texto ordinario del mensaje.
+const secrets = new Set<string>();
+const MIN_SECRET_LENGTH = 8;
+
+export function registerSecret(value: string): void {
+  if (value.length >= MIN_SECRET_LENGTH) secrets.add(value);
+}
+
+/** Solo para pruebas: el registro es del proceso y no debe pasar de una a otra. */
+export function clearSecrets(): void {
+  secrets.clear();
+}
+
 // Un error inesperado puede traer la key en su texto (una URL con ?key=, una
 // cabecera pegada por una librería): nada se imprime sin pasar por aquí.
 export function redact(text: string): string {
-  return text.replace(/cl_live_[A-Za-z0-9_-]+/g, '[redacted]');
+  let out = text.replace(/cl_live_[A-Za-z0-9_-]+/g, '[redacted]');
+  // split/join y no una expresión regular: el secreto es texto literal.
+  for (const secret of secrets) out = out.split(secret).join('[redacted]');
+  return out;
 }

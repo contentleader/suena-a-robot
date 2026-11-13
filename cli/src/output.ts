@@ -9,7 +9,9 @@ export function printJson(deps: Deps, value: unknown): void {
 // El texto de la respuesta se imprime en una terminal y parte de él viene del
 // texto de la persona (el fragmento de un tic): sin caracteres de control, para
 // que no pueda mover el cursor ni pintar secuencias de escape.
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+// También los de ancho cero y de dirección (U+200B a U+200F, U+202A a U+202E,
+// U+2066 a U+2069): un texto no debe poder reordenar ni esconder lo que se ve.
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /** Para una sola línea: los saltos de línea y tabuladores pasan a espacio. */
 export function oneLine(text: unknown): string {
@@ -115,8 +117,13 @@ export function renderMarcas(marcas: PublicBrand[]): string {
   if (marcas.length === 0) {
     return 'Tu workspace todavía no tiene marcas. Crea una en https://contentleader.ai/brand.\n';
   }
+  // Un elemento que no es objeto no dice nada: se ignora en vez de tronar.
+  const valid = marcas.filter((m) => m !== null && typeof m === 'object');
+  if (valid.length === 0) {
+    return 'Tu workspace todavía no tiene marcas. Crea una en https://contentleader.ai/brand.\n';
+  }
   return (
-    marcas
+    valid
       .map((m) => `${oneLine(m.id)}  ${oneLine(m.nombre)}  (${oneLine(m.trato)})${m.por_defecto ? ' · por defecto' : ''}`)
       .join('\n') + '\n'
   );

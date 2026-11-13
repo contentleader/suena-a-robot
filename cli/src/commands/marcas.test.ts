@@ -153,3 +153,23 @@ test('marcas no acepta posicionales: error de uso', async () => {
     await s.cleanup();
   }
 });
+
+test('un elemento de marcas que no es objeto se ignora en vez de tronar', async () => {
+  const s = await setup({ reply: () => jsonResponse(200, { marcas: [null, 'x', 7, A] }) });
+  try {
+    assert.equal(await s.run(), 0);
+    assert.equal(s.out(), `${A.id}  ${A.nombre}  (tú) · por defecto\n`);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('los controles de dirección y de ancho cero no llegan a la terminal', async () => {
+  const s = await setup({ reply: () => jsonResponse(200, { marcas: [{ ...A, nombre: 'Pan\u202Eadaría\u200B\u2066x' }] }) });
+  try {
+    await s.run();
+    assert.equal(s.out(), `${A.id}  Panadaríax  (tú) · por defecto\n`);
+  } finally {
+    await s.cleanup();
+  }
+});

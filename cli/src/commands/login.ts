@@ -7,7 +7,7 @@
 // nadie la tenga. Por eso en cuanto llega se guarda, sin nada en medio, y no
 // se sondea más.
 import { credentialsPath, saveCredentials } from '../credentials.js';
-import { ApiError, CliError, NetworkError, redact } from '../errors.js';
+import { ApiError, CliError, NetworkError, redact, registerSecret } from '../errors.js';
 import type { Ctx } from '../main.js';
 
 type CodeResponse = {
@@ -80,6 +80,8 @@ export async function runLogin(ctx: Ctx): Promise<number> {
       sendKey: false,
     }),
   );
+  // Desde aquí, un error inesperado no debe poder imprimir el código.
+  registerSecret(code.codigo_dispositivo);
   const startedAt = deps.now();
   const deadline = startedAt + (code.expira_en + EXPIRY_GRACE_SECONDS) * 1000;
 
@@ -172,6 +174,8 @@ async function finish(ctx: Ctx, body: Record<string, unknown>): Promise<number> 
   const { deps } = ctx;
   const apiKey = typeof body.api_key === 'string' ? body.api_key.trim() : '';
   if (!apiKey) throw new CliError('La API no devolvió una key. Corre npx contentleader login otra vez.');
+  // La forma cl_live_ ya la cubre redact; esto cubre una key con otra forma.
+  registerSecret(apiKey);
 
   const prefijo = typeof body.prefijo === 'string' && body.prefijo ? body.prefijo : null;
   const ws = body.workspace as { id?: unknown; nombre?: unknown } | null | undefined;

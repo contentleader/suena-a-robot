@@ -1,13 +1,9 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
-import { syncBuiltinESMExports } from 'node:module';
-// El espacio de nombres ESM está congelado: se simula sobre el objeto CommonJS.
-const nodeCrypto = createRequire(import.meta.url)('node:crypto') as typeof import('node:crypto');
-import { mock } from 'node:test';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import {
   configDir,
   credentialsPath,
@@ -17,6 +13,9 @@ import {
   type StoredCredentials,
 } from './credentials.js';
 import { fakeKey, memoryDeps } from './test-support.js';
+
+// El espacio de nombres ESM está congelado: se simula sobre el objeto CommonJS.
+const nodeCrypto = createRequire(import.meta.url)('node:crypto') as typeof import('node:crypto');
 
 const posixOnly = { skip: process.platform === 'win32' };
 

@@ -1,12 +1,16 @@
-import { mock, test } from 'node:test';
+import { afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { main } from '../main.js';
 import { runLogin } from './login.js';
+import { clearSecrets } from '../errors.js';
 import { credentialsPath, readStoredKey, saveCredentials } from '../credentials.js';
 import { fakeKey, jsonResponse, memoryDeps } from '../test-support.js';
+
+// El registro de secretos es del proceso: se vacía entre pruebas.
+afterEach(() => clearSecrets());
 
 const DEVICE_CODE = 'k3Jx9sQ2mVb7LwT0aZpRfYcN1uHdE5oGiXtWqAeMrSg';
 const USER_CODE = 'BCDF-4567';
@@ -511,6 +515,8 @@ test('un error inesperado con CONTENTLEADER_DEBUG=1 no deja ver la key ni el có
     assert.match(s.err(), /Error inesperado/);
     assert.ok(s.err().includes('at '), 'con DEBUG se imprime el stack');
     assert.ok(!s.err().includes(KEY));
+    assert.ok(!s.err().includes(DEVICE_CODE), 'el código de dispositivo salió en el error');
+    assert.match(s.err(), /\[redacted\]/);
   } finally {
     await s.cleanup();
   }
