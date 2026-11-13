@@ -54,3 +54,6 @@ jobs:
           node-version: 24
       - run: npm run test:scripts
       - run: node scripts/check-public.mjs
+      # clawhub/ se genera desde skills/: falla si alguien lo editó a mano o
+      # cambió una skill sin regenerar la variante.
+      - run: node scripts/build-clawhub.mjs --check

@@ -59,7 +59,7 @@ Responde siempre HTTP 200; lo que importa es `estado`. Repite cada 3 a 5 segundo
 
 **Nunca repitas el `POST` si no sabes cómo terminó** (se cortó la conexión, se acabó el tiempo, la respuesta no fue JSON): el trabajo pudo crearse y ya gastó una generación. Si tienes el `trabajo_id`, consúltalo. Si no lo tienes, explícale a la persona lo que pasó y pregúntale antes de pedir otro.
 
-Si puedes correr comandos, el CLI hace todo esto por ti y guarda el id por ti: mira el final de esta skill.
+Si puedes correr comandos, el CLI hace todo esto y guarda el id por ti: mira el final de esta skill.
 
 ## Cómo leer la respuesta
 
