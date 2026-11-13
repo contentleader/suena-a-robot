@@ -1,0 +1,14 @@
+{
+  "name": "contentleader",
+  "owner": { "name": "contentleader" },
+  "plugins": [
+    {
+      "name": "contentleader",
+      "source": "./",
+      "description": "Skills para detectar texto que suena a robot, armar tu Brand Kit y generar contenido y carruseles con contentleader.",
+      "version": "0.1.0",
+      "category": "productivity",
+      "homepage": "https://contentleader.ai"
+    }
+  ]
+}

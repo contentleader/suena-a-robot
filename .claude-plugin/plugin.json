@@ -1,0 +1,10 @@
+{
+  "name": "contentleader",
+  "description": "Skills para detectar texto que suena a robot, armar tu Brand Kit y generar contenido y carruseles con contentleader.",
+  "version": "0.1.0",
+  "author": { "name": "contentleader", "url": "https://contentleader.ai" },
+  "homepage": "https://contentleader.ai",
+  "repository": "https://github.com/contentleader/suena-a-robot",
+  "license": "MIT",
+  "keywords": ["contenido", "marketing", "español", "carruseles", "brand-kit"]
+}
