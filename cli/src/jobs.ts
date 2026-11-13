@@ -73,7 +73,7 @@ const KINDS = { generar: 'generación', carrusel: 'carrusel' } as const;
 
 /**
  * Crea un trabajo. Cada POST gasta una generación y nunca se reintenta. Un
- * fallo sin sobre de la API (red, plazo, 5xx del proxy, respuesta ilegible)
+ * fallo sin sobre de la API (red, plazo, 5xx del proxy, 200 ilegible)
  * deja una duda: el trabajo pudo crearse y cobrarse sin que llegara el id, y
  * "intenta de nuevo" empujaría a pagar dos veces.
  * Siempre con `esperar: 0`: la respuesta llega al instante con el id, y la
@@ -88,7 +88,11 @@ export async function createJob(client: ApiClient, kind: keyof typeof KINDS, bod
   try {
     raw = await client.request<unknown>('POST', `/${kind}`, { body: { ...body, esperar: 0 } });
   } catch (e) {
-    if (e instanceof NetworkError || (e instanceof ApiError && e.status >= 500 && !e.hadEnvelope)) throw ambiguous();
+    // Sin sobre y sin ser un 4xx: un 5xx del proxy, o un 200 con una página en
+    // lugar de JSON. En ambos el servidor pudo haber creado y cobrado el trabajo.
+    if (e instanceof NetworkError || (e instanceof ApiError && !e.hadEnvelope && !(e.status >= 400 && e.status < 500))) {
+      throw ambiguous();
+    }
     throw e;
   }
   try {

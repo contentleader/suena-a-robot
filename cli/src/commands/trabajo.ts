@@ -68,6 +68,11 @@ export async function waitForCreated(ctx: Ctx, created: JobView, dir?: string): 
       if (dir !== undefined) throw new CliError(`${e.headline} Retómalo con: ${resume}`);
       throw e;
     }
+    // Un 404 dice que el servidor no conoce ese id: afirmar que "sigue su
+    // curso" sería falso. Se da el mensaje de la API, el id y cómo consultarlo.
+    if (e instanceof ApiError && e.status === 404) {
+      throw new CliError(`${e.message} Trabajo ${id}. Consúltalo con: ${resume}`);
+    }
     if (e instanceof CliError || e instanceof ApiError) {
       throw new CliError(`${e.message} El trabajo ${id} sigue su curso: retómalo con: ${resume}`);
     }

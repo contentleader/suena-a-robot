@@ -291,6 +291,35 @@ test('un POST que termina en timeout, error de red o 502 sin sobre: mensaje de f
   }
 });
 
+test('un POST con 200 y cuerpo que no es JSON (página de un proxy) también avisa que pudo crearse, con un solo POST', async () => {
+  for (const extra of [[], ['--esperar']]) {
+    const s = await setup({ post: [() => new Response('<html>portal cautivo</html>', { status: 200 })] });
+    try {
+      assert.equal(await s.run('--tema', 'tema', '--canales', 'x', ...extra), 1);
+      assert.ok(s.err().includes(AMBIGUOUS), s.err());
+      assert.ok(!s.err().includes('no pudimos leer'), s.err());
+      assert.equal(s.posts().length, 1);
+    } finally {
+      await s.cleanup();
+    }
+  }
+});
+
+test('un 404 durante la espera da el mensaje de la API con el id y el comando, sin afirmar que sigue en curso', async () => {
+  const s = await setup({
+    post: [() => jsonResponse(202, jobView('en_cola'))],
+    get: [() => jsonResponse(404, { error: { code: 'not_found', message: 'No encontramos ese trabajo.' } })],
+  });
+  try {
+    assert.equal(await s.run('--tema', 'tema', '--canales', 'x', '--esperar'), 1);
+    assert.ok(s.err().includes(`No encontramos ese trabajo. Trabajo ${JOB_ID}`), s.err());
+    assert.ok(s.err().includes(`npx contentleader trabajo ${JOB_ID}`));
+    assert.ok(!s.err().includes('sigue su curso'), s.err());
+  } finally {
+    await s.cleanup();
+  }
+});
+
 test('un 500 con sobre de la API ("no se descontó") y un 400 se muestran como siempre', async () => {
   const s = await setup({
     post: [() => jsonResponse(500, { error: { code: 'internal', message: 'No pudimos poner tu generación en la cola. No se descontó de tu cuota; intenta de nuevo en un momento.' } })],
