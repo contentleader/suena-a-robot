@@ -3,3 +3,6 @@ dist/
 *.tgz
 .env*
 .DS_Store
+
+# Términos privados del chequeo de higiene: los mantiene el dueño, nunca se suben.
+.check-public.local

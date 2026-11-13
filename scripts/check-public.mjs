@@ -2,43 +2,77 @@
 // Chequeo de higiene del repo público: falla si se cuela algo interno o con
 // forma de secreto. Solo reporta ruta, línea y nombre de la regla, nunca el
 // texto encontrado, para no copiar un secreto a los registros de CI.
+//
+// Las reglas de aquí son solo las de forma: llaves y secretos genéricos. La
+// lista de palabras que el dueño considera internas (proveedores, hosts,
+// dominios, rutas) no vive en el repo: un repo público que enumera lo que su
+// dueño quiere esconder ya lo publicó. Se lee de .check-public.local, un
+// archivo sin versionar que mantiene el dueño, y de CHECK_PUBLIC_EXTRA.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Este archivo también pasa por el chequeo, sin excepciones: los patrones
+// que casarían con su propio texto llevan una clase de caracteres en medio, y
+// los nombres de regla que son la palabra misma se arman por partes.
+const ROLE_WORD = 'service' + '_role';
+const SECRET_WORD = 'sb' + '_secret_';
+
 // Palabras: no distinguen mayúsculas. Llaves: sí, porque su forma es exacta.
-const WORD_RULES = [
-  ['zztercero', /zztercero/i],
-  ['service_role', /service_role/i],
-  ['sb_secret_', /sb_secret_/i],
-  ['abcdefghijklmnopqrst', /abcdefghijklmnopqrst/i],
-  ['zzhost.example', /zzhost\.example/i],
-  ['zzproveedor', /zzproveedor/i],
-  ['zzempresa', /zzempresa/i],
-  ['/home/zzusuario', /\/home\/zzusuario/i],
-];
-const KEY_RULES = [
+const RULES = [
+  [ROLE_WORD, /service[_]role/i],
+  [SECRET_WORD, /sb[_]secret_/i],
   ['real-looking-key', /cl_live_[A-Za-z0-9_-]{12,}/],
   ['google-key', /AIza[0-9A-Za-z_-]{35}/],
-  ['anthropic-key', /sk-ant-/],
+  ['anthropic-key', /sk-[a]nt-/],
   ['github-token', /(?:gh[pos]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/],
   ['npm-token', /npm_[A-Za-z0-9]{30,}/],
-  ['private-key', /-----BEGIN/],
+  ['private-key', /-{5}BEGIN/],
 ];
-const RULES = [...WORD_RULES, ...KEY_RULES];
+
+export const LOCAL_FILE = '.check-public.local';
+// Un término muy corto casaría con medio repo; se ignora en vez de fallar.
+const MIN_TERM_LENGTH = 4;
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist']);
 const SKIP_EXT = ['.png', '.jpg', '.zip', '.tgz'];
-// Contienen los patrones a propósito; revisarlos sería un falso positivo eterno.
-const SKIP_FILES = new Set(['scripts/check-public.mjs', 'scripts/check-public.test.mjs']);
 
-export function checkText(path, text) {
+function cleanTerms(raw) {
+  return raw
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t.length >= MIN_TERM_LENGTH && !t.startsWith('#'));
+}
+
+// Un término por línea; las vacías y las que empiezan con # no cuentan.
+export function parseTerms(text) {
+  return cleanTerms(text.split('\n'));
+}
+
+// Sin archivo local el chequeo sigue (en CI no existe), pero quien lo corre
+// debe saber que solo se revisó la forma de los secretos.
+export async function loadPrivateTerms(root, env = process.env) {
+  let fileTerms = [];
+  let hasLocalFile = true;
+  try {
+    fileTerms = parseTerms(await readFile(join(root, LOCAL_FILE), 'utf8'));
+  } catch {
+    hasLocalFile = false;
+  }
+  const extra = cleanTerms((env.CHECK_PUBLIC_EXTRA ?? '').split(','));
+  return { terms: [...new Set([...fileTerms, ...extra])], hasLocalFile };
+}
+
+// Un solo hallazgo por línea para todos los términos privados: ni el nombre de
+// la regla ni la cuenta deben dejar adivinar cuál término fue.
+export function checkText(path, text, terms = []) {
   const findings = [];
   text.split('\n').forEach((line, i) => {
     for (const [rule, re] of RULES) {
       if (re.test(line)) findings.push({ path, line: i + 1, rule });
     }
+    const lower = line.toLowerCase();
+    if (terms.some((t) => lower.includes(t))) findings.push({ path, line: i + 1, rule: 'private-term' });
   });
   return findings;
 }
@@ -89,7 +123,7 @@ function decodeAll(buf) {
   return views;
 }
 
-export async function scanRepo(root) {
+export async function scanRepo(root, { terms = [] } = {}) {
   const findings = [];
   for await (const item of walk(root)) {
     if (item.unreadable !== undefined) {
@@ -99,7 +133,9 @@ export async function scanRepo(root) {
     }
     const file = item.file;
     const rel = relative(root, file).split(sep).join('/');
-    if (SKIP_FILES.has(rel) || SKIP_EXT.some((e) => rel.toLowerCase().endsWith(e))) continue;
+    // El archivo local contiene justo los términos: revisarlo sería un
+    // hallazgo por línea sin nada que corregir.
+    if (rel === LOCAL_FILE || SKIP_EXT.some((e) => rel.toLowerCase().endsWith(e))) continue;
     let buf;
     try {
       buf = await readFile(file);
@@ -109,7 +145,7 @@ export async function scanRepo(root) {
     }
     const seen = new Set();
     for (const text of decodeAll(buf)) {
-      for (const f of checkText(rel, text)) {
+      for (const f of checkText(rel, text, terms)) {
         const key = `${f.line}:${f.rule}`;
         if (!seen.has(key)) {
           seen.add(key);
@@ -153,7 +189,11 @@ function isMain() {
 
 if (isMain()) {
   const root = process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url));
-  const findings = await scanRepo(root);
+  const { terms, hasLocalFile } = await loadPrivateTerms(root);
+  if (!hasLocalFile) {
+    process.stderr.write(`Aviso: no hay ${LOCAL_FILE}; solo se revisaron las reglas públicas.\n`);
+  }
+  const findings = await scanRepo(root, { terms });
   for (const f of findings) console.log(`${f.path}:${f.line} ${f.rule}`);
   process.exit(findings.length ? 1 : 0);
 }
