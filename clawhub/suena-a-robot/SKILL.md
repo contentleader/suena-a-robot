@@ -18,6 +18,8 @@ Revisa con la API de contentleader si un texto en español suena a robot (escrit
 
 Funciona sin cuenta y no gasta generaciones del plan de la persona. Sí tiene un tope diario de revisiones y otro de reescrituras.
 
+No la uses para textos en otro idioma (solo revisa español de México) ni para escribir contenido desde cero: para eso está la skill `generar`.
+
 ## Cómo
 
 Manda el texto en un `POST`. Este ejemplo se puede copiar y correr tal cual:
@@ -34,14 +36,13 @@ El cuerpo:
 - `text` (obligatorio): el texto tal cual lo escribió la persona. No lo corrijas ni lo recortes antes de mandarlo.
 - `canal` (opcional): dónde se va a publicar. Uno de `instagram`, `tiktok`, `linkedin`, `facebook`, `x`, `email`, `blog` o `youtube`. Si no lo sabes, omítelo.
 - `reescribir` (opcional): booleano `true` o `false`, no texto. Usa `true` solo si la persona quiere la versión reescrita; así la respuesta puede tardar hasta un minuto.
+- `brand_id` (opcional, solo con key): el `id` de una de las marcas de la persona (las lista `GET /v1/marcas`). Solo cambia la reescritura, que usa la voz de esa marca; la revisión es la misma. Sin key, mandarlo da 400.
 
 Al armar el JSON escapa las comillas dobles del texto como `\"` y los saltos de línea como `\n`. Si el texto trae comillas simples (`'`), el `-d '…'` del shell se rompe: escribe el JSON en un archivo y mándalo con `--data-binary @cuerpo.json`.
 
 Las dos cabeceras son obligatorias: sin `Content-Type: application/json` la API responde 400, y `X-CL-Client: skill` le dice que la llamada viene de una skill.
 
 Si la variable de entorno `CONTENTLEADER_API_KEY` tiene valor (compruébalo sin imprimirla, por ejemplo con `test -n "$CONTENTLEADER_API_KEY" && echo hay key`), agrega también `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"`. Si está vacía o no existe, no mandes esa cabecera: una cabecera vacía o con una key mala da 401 en lugar de funcionar sin cuenta.
-
-Si puedes correr comandos, el CLI hace lo mismo sin que armes el JSON: mira el final de esta skill.
 
 ## Cómo leer la respuesta
 
@@ -79,19 +80,17 @@ Un error llega con un HTTP 4xx o 5xx y este cuerpo:
 ```
 
 - **401, 402 o 429** (`unauthorized`, `quota_exceeded`, `rate_limited`): muéstrale a la persona el `message` y el `signup_url` de la respuesta, tal cual. **No reintentes en bucle.** En un 429, la cabecera `Retry-After` dice en cuántos segundos se reinicia el tope.
-- **401 con key**: la key es inválida o fue revocada, y falla aunque esta herramienta funcione sin key. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key). No reintentes ni la quites por tu cuenta.
+- **401 con key**: la key es inválida o fue revocada, y falla aunque esta herramienta funcione sin key. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key); sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents. No reintentes ni la quites por tu cuenta.
 - **400** (`invalid_input`): la petición está mal. Corrígela con lo que dice `message` (texto vacío, canal que no existe, JSON mal armado, falta `Content-Type`). Si el texto es demasiado largo, el `message` dice el máximo: mándalo en partes.
-- **404** (`not_found`): mandaste un `brand_id` que no es de una marca de la persona.
+- **404** (`not_found`): mandaste con key un `brand_id` que no es de una marca de la persona. Revisa el id con `GET /v1/marcas` o no lo mandes.
 - **500** (`internal`) o una respuesta que no es JSON: falla del servicio. Reintenta una sola vez después de unos segundos; si sigue, díselo a la persona.
 
 ## Key
 
-Opcional. Sin key funciona con un tope diario; con key el tope es mayor y la reescritura usa la voz de la marca de la persona.
+Opcional. Sin key funciona con un tope diario y textos de hasta 2,000 caracteres. Con key el tope es mayor, acepta textos de hasta 20,000 caracteres y la reescritura usa la voz de su marca: la del `brand_id` si lo mandas o, si no, la de su marca por defecto.
 
 Los `curl` leen la key de la variable de entorno `CONTENTLEADER_API_KEY`. Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 
 ### Cómo conseguir la key
 
-En esta versión de la skill no hay CLI: todo va con el `curl` de arriba.
-
-Esta herramienta funciona sin key. Si la persona quiere más tope o que la reescritura use la voz de su marca, pídele que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez) y que la deje en la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas. Que no la pegue en el chat. Con la variable definida, agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"` al `curl`. Si después responde 401, esa key ya no sirve: que cree otra en el mismo lugar.
+Esta herramienta funciona sin key. Si la persona quiere más tope, textos más largos o que la reescritura use la voz de su marca, pídele que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez) y que la deje en la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas. Que no la pegue en el chat. Con la variable definida, agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"` al `curl`. Si después responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.

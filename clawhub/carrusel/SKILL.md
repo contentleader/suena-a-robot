@@ -18,7 +18,17 @@ La persona pide un carrusel para TikTok o Instagram y tiene cuenta en contentlea
 
 Un carrusel tarda unos minutos. Díselo a la persona y no la dejes esperando sin aviso: puedes seguir con otra cosa mientras termina.
 
+Para publicaciones de texto sin láminas (LinkedIn, X, email, blog…) usa la skill `generar`.
+
 ## Cómo
+
+**0. La key.** Antes de cualquier llamada, comprueba sin imprimirla que la variable `CONTENTLEADER_API_KEY` tiene valor:
+
+```bash
+test -n "$CONTENTLEADER_API_KEY" && echo "hay key" || echo "falta la key"
+```
+
+Si falta, no llames a la API: los `curl` de abajo mandarían una cabecera vacía y la respuesta sería un 401 que dice que la key "no es válida o fue revocada", aunque la persona nunca haya tenido una. Ve directo a la sección Key, al final.
 
 **1. La marca.** Si la persona tiene varias marcas, pregúntale cuál usar. `GET /v1/marcas` las lista (`{"marcas":[{"id":"…","nombre":"…","por_defecto":true,…}]}`); el `id` es el `brand_id`:
 
@@ -55,11 +65,9 @@ curl -sS https://api.contentleader.ai/v1/trabajos/TRABAJO_ID \
   -H "Authorization: Bearer $CONTENTLEADER_API_KEY"
 ```
 
-Responde siempre HTTP 200; lo que importa es `estado`. Repite cada 3 a 5 segundos hasta `listo` o `fallido`. Consultar no gasta nada.
+Responde siempre HTTP 200; lo que importa es `estado`. Repite cada 10 a 15 segundos hasta `listo` o `fallido`. Consultar no gasta nada. Si después de unos 10 minutos sigue sin terminar, deja de consultar: dile a la persona que su carrusel sigue en proceso y dale el `trabajo_id` para revisarlo más tarde.
 
 **Nunca repitas el `POST` si no sabes cómo terminó** (se cortó la conexión, se acabó el tiempo, la respuesta no fue JSON): el carrusel pudo crearse y ya gastó una generación. Si tienes el `trabajo_id`, consúltalo. Si no lo tienes, explícale a la persona lo que pasó y pregúntale antes de pedir otro.
-
-Si puedes correr comandos, el CLI hace todo esto y baja los PNG por ti: mira el final de esta skill.
 
 ## Cómo leer la respuesta
 
@@ -68,7 +76,7 @@ Un trabajo `listo` (forma abreviada, valores de ejemplo):
 ```json
 {
   "trabajo_id": "5e4d3c2b-aaaa-4bbb-8ccc-ddddeeeeffff", "tipo": "carrusel", "estado": "listo",
-  "consulta": "/v1/trabajos/5e4d3c2b-aaaa-4bbb-8ccc-ddddeeeeffff", "creado": "2026-11-13T18:10:02.100Z",
+  "consulta": "/v1/trabajos/5e4d3c2b-aaaa-4bbb-8ccc-ddddeeeeffff", "creado": "2026-11-13T18:10:02.100000+00:00",
   "laminas": [
     { "n": 1, "rol": "gancho", "texto": "Tu precio no es lo que crees",
       "imagenes": { "tiktok": "https://…/1-tiktok.png?token=…", "instagram": "https://…/1-ig.png?token=…" } }
@@ -103,19 +111,17 @@ Un error llega con un HTTP 4xx o 5xx y este cuerpo:
 ```
 
 - **401, 402 o 429** (`unauthorized`, `quota_exceeded`, `rate_limited`): muéstrale a la persona el `message` y el `signup_url` de la respuesta, tal cual. **No reintentes en bucle.** Un 402 suele decir que ya usó las generaciones de su plan o que su suscripción no está activa.
-- **401 con key**: la key es inválida o fue revocada. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key). No reintentes.
+- **401 con key**: la key es inválida o fue revocada. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key); sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents. No reintentes.
 - **400** (`invalid_input`): corrige con lo que dice `message` (tema muy corto, una llave de más en el cuerpo, una plataforma escrita distinto, un `brand_id` mal formado, falta `Content-Type`). No se gastó nada. Si dice que su workspace no tiene marca, hay que crearla primero (skill `brand-kit`).
 - **404** (`not_found`): la marca o el trabajo no existen en su cuenta. Revisa el `brand_id` con `GET /v1/marcas` o el `trabajo_id`.
 - **500** (`internal`): si el `message` dice que no se descontó de su cuota, no se creó nada y puedes intentar una vez más con el OK de la persona. Cualquier otra falla del servicio o una respuesta que no es JSON es ambigua: aplica la regla de arriba y no repitas el `POST`.
 
 ## Key
 
-Obligatoria. Cada llamada a la API lleva `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"`; sin key la API responde 401 con un `signup_url` para crear la cuenta. Las descargas de PNG y zip van sin ella.
+Obligatoria. Cada llamada a la API lleva `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"`, así que con la variable vacía no llames (paso 0): primero hay que conseguir la key. Las descargas de PNG y zip van sin ella.
 
 Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 
 ### Cómo conseguir la key
 
-En esta versión de la skill no hay CLI: todo va con los `curl` de arriba.
-
-Sin key esta herramienta no funciona. Si `CONTENTLEADER_API_KEY` no está definida (o la API responde 401 con "Falta la API key"), pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**; usa `Authorization: Bearer $CONTENTLEADER_API_KEY` con los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar.
+Sin key esta herramienta no funciona. Si la comprobación del paso 0 dice que `CONTENTLEADER_API_KEY` está vacía, no llames a la API: pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**. Con la variable definida, usa los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.

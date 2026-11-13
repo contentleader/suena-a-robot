@@ -160,6 +160,54 @@ test('dos bloques cli o ninguno, o marcadores sueltos', () => {
   assert.ok(check(reversed).includes('cli-block-count'));
 });
 
+test('description sin comillas dobles', () => {
+  const unquoted = SAMPLE.replace(/description: "(.*)"/, 'description: $1');
+  assert.notEqual(unquoted, SAMPLE);
+  assert.deepEqual(check(unquoted), ['description-format']);
+  const single = SAMPLE.replace(/description: "(.*)"/, "description: '$1'");
+  assert.deepEqual(check(single), ['description-format']);
+});
+
+test('el bloque cli fuera de la sección Key', () => {
+  const block = '<!-- cli:start -->\nCorre `npx contentleader login`.\n<!-- cli:end -->\n';
+  const before = SAMPLE.replace(block, '').replace('## Cómo', block + '\n## Cómo');
+  assert.notEqual(before, SAMPLE);
+  assert.deepEqual(check(before), ['cli-block-place']);
+  const afterAnother = SAMPLE.replace('## Key\n', '## Key\n\nObligatoria.\n\n## Otra\n');
+  assert.deepEqual(check(afterAnother), ['cli-block-place']);
+  // Un ### dentro de Key sigue siendo Key.
+  assert.deepEqual(check(SAMPLE.replace('## Key\n', '## Key\n\n### Detalle\n')), []);
+  // Una sección "## Keys" no es "## Key".
+  assert.deepEqual(check(SAMPLE.replace('## Key\n', '## Keys\n')), ['cli-block-place']);
+});
+
+test('los curl en cercas ~~~ también se revisan', () => {
+  const tildes = SAMPLE.replace(/```bash\n(curl[\s\S]*?)```\n/g, '~~~bash\n$1~~~\n');
+  assert.ok(!tildes.includes('```'));
+  assert.deepEqual(check(tildes), []);
+  assert.deepEqual(check(tildes.replace('https://api.contentleader.ai/v1/generar', 'https://evil.example/v1/generar')), ['curl-host']);
+  assert.deepEqual(check(tildes.replace("  -H 'Content-Type: application/json' \\\n", '')), ['curl-content-type']);
+});
+
+test('un curl en código en línea a otro host es curl-host', () => {
+  const extra = (s) => SAMPLE.replace('## Key', `${s}\n\n## Key`);
+  assert.deepEqual(check(extra('Prueba con `curl https://evil.example/v1/generar`.')), ['curl-host']);
+  assert.deepEqual(check(extra('O `curl -sS http://api.contentleader.ai/v1/marcas`.')), ['curl-host']);
+  // Una descarga con la URL de ejemplo no nombra host: no es problema.
+  assert.deepEqual(check(extra("Bájala con `curl -sS -o imagen.png 'URL'`.")), []);
+  assert.deepEqual(check(extra('Con `curl -sS https://api.contentleader.ai/v1/marcas` las listas.')), []);
+});
+
+test('el marcador cli:pointer: a lo más uno, y su npx no cuenta como suelto', () => {
+  const pointer = '<!-- cli:pointer:start -->\nCon `npx contentleader` es más fácil: mira el final.\n<!-- cli:pointer:end -->\n\n';
+  const one = SAMPLE.replace('## Key', pointer + '## Key');
+  assert.deepEqual(check(one), []);
+  const two = SAMPLE.replace('## Cómo', pointer + '## Cómo').replace('## Key', pointer + '## Key');
+  assert.deepEqual(check(two), ['cli-pointer-count']);
+  const unclosed = SAMPLE.replace('## Key', '<!-- cli:pointer:start -->\nnada\n\n## Key');
+  assert.deepEqual(check(unclosed), ['cli-pointer-count']);
+});
+
 test('201 líneas es demasiado; 200 cabe', () => {
   const lines = SAMPLE.trimEnd().split('\n').length;
   assert.deepEqual(check(SAMPLE.trimEnd() + '\n'.repeat(200 - lines) + 'x\n'), []);

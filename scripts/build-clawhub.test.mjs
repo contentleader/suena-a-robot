@@ -22,6 +22,15 @@ test('buildClawhubSkill sustituye el bloque cli, marcadores incluidos, y agrega 
   assert.equal(out, `---\nname: x\ndescription: "d"\n${METADATA_LINE}\n---\n\n# x\n\nantes\n\nsolo HTTP\n\ndespués\n`);
 });
 
+test('buildClawhubSkill quita el bloque cli:pointer con sus marcadores', () => {
+  const source =
+    '---\nname: x\ndescription: "d"\n---\n\nantes.\n\n<!-- cli:pointer:start -->\nCon el CLI es más fácil: mira el final.\n<!-- cli:pointer:end -->\n\n## Key\n\n<!-- cli:start -->\nnpx algo\n<!-- cli:end -->\n';
+  const out = buildClawhubSkill(source, 'solo HTTP\n');
+  assert.equal(out, `---\nname: x\ndescription: "d"\n${METADATA_LINE}\n---\n\nantes.\n\n## Key\n\nsolo HTTP\n`);
+  const two = source.replace('## Key', '<!-- cli:pointer:start -->\notra\n<!-- cli:pointer:end -->\n\n## Key');
+  assert.throws(() => buildClawhubSkill(two, 'r'));
+});
+
 test('buildClawhubSkill se niega si no hay exactamente un bloque cli', () => {
   assert.throws(() => buildClawhubSkill('---\nname: x\ndescription: "d"\n---\nsin bloque\n', 'r'));
   const two = '---\nname: x\ndescription: "d"\n---\n<!-- cli:start -->a<!-- cli:end -->\n<!-- cli:start -->b<!-- cli:end -->\n';
@@ -77,6 +86,37 @@ test('lo generado en disco: solo SKILL.md por skill, sin bit de ejecución, al d
     assert.deepEqual(checkText(`clawhub/${name}/SKILL.md`, text), [], name);
     // La variante no tiene bloque cli ni npx; todo lo demás cumple.
     assert.deepEqual(checkSkill(name, text), ['no-login-hint', 'cli-block-count'], name);
+  }
+});
+
+test('ninguna variante menciona el CLI fuera del texto de reemplazo', async () => {
+  const built = await buildAll(ROOT);
+  for (const name of NAMES) {
+    const replacement = (await readFile(join(ROOT, 'scripts', 'clawhub', `${name}.http.md`), 'utf8')).replace(/\n+$/, '');
+    assert.ok(built[name].includes(replacement), name);
+    assert.ok(!/\bCLI\b/.test(built[name].replace(replacement, '')), `${name}: menciona el CLI`);
+    assert.ok(!built[name].includes('cli:pointer'), `${name}: marcador`);
+  }
+});
+
+test('el reemplazo empieza por cómo conseguir la key, sin anunciar que no hay CLI', async () => {
+  for (const name of NAMES) {
+    const text = await readFile(join(ROOT, 'scripts', 'clawhub', `${name}.http.md`), 'utf8');
+    assert.ok(!/\bCLI\b/.test(text), name);
+  }
+});
+
+test('generar y carrusel comprueban la key antes de llamar, también sin CLI', async () => {
+  const built = await buildAll(ROOT);
+  for (const name of ['generar', 'carrusel']) {
+    const source = await readFile(join(ROOT, 'skills', name, 'SKILL.md'), 'utf8');
+    for (const text of [source, built[name]]) {
+      const check = text.indexOf('test -n "$CONTENTLEADER_API_KEY"');
+      const firstCurl = text.indexOf('curl -sS');
+      assert.ok(check !== -1 && check < firstCurl, `${name}: la comprobación va antes del primer curl`);
+      // Esos curl mandan la cabecera siempre: sin key, el 401 nunca dice "Falta la API key".
+      assert.ok(!text.includes('Falta la API key'), name);
+    }
   }
 });
 

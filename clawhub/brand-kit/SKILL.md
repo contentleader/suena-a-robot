@@ -17,6 +17,8 @@ Lee el sitio web de un negocio con la API de contentleader y devuelve un Brand K
 
 Funciona sin cuenta y no gasta generaciones del plan de la persona. Tiene un tope diario de Brand Kits.
 
+No la uses para revisar si un texto suena a robot (skill `suena-a-robot`) ni para escribir contenido (skill `generar`).
+
 ## Cómo
 
 Manda la URL en un `POST`. Cambia `https://sitio.mx` por el sitio de la persona:
@@ -36,8 +38,6 @@ Sin la cabecera `Content-Type: application/json` la API responde 400: la exige p
 Tarda: lee el sitio y lo analiza, y puede tomar hasta un minuto. Avísale a la persona y no cortes la llamada antes (por eso el `--max-time 90`).
 
 Si la variable de entorno `CONTENTLEADER_API_KEY` tiene valor (compruébalo sin imprimirla, por ejemplo con `test -n "$CONTENTLEADER_API_KEY" && echo hay key`), agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"`. Si está vacía o no existe, no mandes esa cabecera: una cabecera vacía o con una key mala da 401 en lugar de funcionar sin cuenta.
-
-Si puedes correr comandos, el CLI hace lo mismo: mira el final de esta skill.
 
 ## Cómo leer la respuesta
 
@@ -77,11 +77,20 @@ Un error llega con un HTTP 4xx o 5xx y este cuerpo:
 
 - **401, 402 o 429** (`unauthorized`, `quota_exceeded`, `rate_limited`): muéstrale a la persona el `message` y el `signup_url` de la respuesta, tal cual. **No reintentes en bucle.** En un 429, la cabecera `Retry-After` dice en cuántos segundos se reinicia el tope.
 - **401 al guardar**: puede ser que falte la key (para guardar hace falta una; abajo, en Key) o que la persona no sea dueña ni admin de su workspace. En ese caso el `message` lo dice: el `signup_url` no le ayuda, tiene que pedírselo a quien administra la cuenta.
-- **401 con key**: la key es inválida o fue revocada, y falla aunque esta herramienta funcione sin key. Dile a la persona que su key ya no sirve y que cree otra. No reintentes.
+- **401 con key**: la key es inválida o fue revocada, y falla aunque esta herramienta funcione sin key. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key); sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents. No reintentes.
 - **402 al guardar**: su plan ya no tiene lugar para otra marca, o su suscripción no está activa. El `message` dice cuál.
 - **400** (`invalid_input`): corrige con lo que dice `message`. Si el sitio no abrió, tardó demasiado o no tiene texto legible (algunos sitios cargan todo con JavaScript), prueba con la página principal u otra página del sitio, o sugiérele llenar su Brand Kit en contentleader.ai.
 - **404** (`not_found`): la marca desapareció mientras se guardaba. Es raro; vuelve a intentar una vez.
-- **500** (`internal`) o una respuesta que no es JSON: falla del servicio. Reintenta una sola vez después de unos segundos; si sigue, díselo a la persona.
+- **500** (`internal`) o una respuesta que no es JSON: falla del servicio. Sin `guardar`, reintenta una sola vez después de unos segundos; si sigue, díselo a la persona.
+- **Con `guardar: true`, un 500, una respuesta que no es JSON o una llamada que se cortó** no dicen si la marca alcanzó a guardarse. Antes de reintentar, revisa sus marcas: si aparece una con fecha `creada` de hace unos momentos, ya se guardó y no hay que repetir el `POST`. Para listarlas:
+
+```bash
+curl -sS https://api.contentleader.ai/v1/marcas \
+  -H 'X-CL-Client: skill' \
+  -H "Authorization: Bearer $CONTENTLEADER_API_KEY"
+```
+
+Responde `{"marcas":[{"id":"…","nombre":"…","trato":"tú","por_defecto":true,"creada":"…"}]}`.
 
 ## Key
 
@@ -91,6 +100,4 @@ Los `curl` leen la key de la variable de entorno `CONTENTLEADER_API_KEY`. Nunca 
 
 ### Cómo conseguir la key
 
-En esta versión de la skill no hay CLI: todo va con el `curl` de arriba.
-
-Esta herramienta funciona sin key. Si la persona quiere más tope o guardar el Brand Kit como marca, pídele que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez) y que la deje en la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas. Que no la pegue en el chat. Con la variable definida, agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"` al `curl`. Si después responde 401, esa key ya no sirve: que cree otra en el mismo lugar.
+Esta herramienta funciona sin key. Si la persona quiere más tope o guardar el Brand Kit como marca, pídele que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez) y que la deje en la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas. Que no la pegue en el chat. Con la variable definida, agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"` al `curl`. Si después responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.

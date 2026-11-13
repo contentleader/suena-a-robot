@@ -21,6 +21,11 @@ const API_PREFIX = 'https://api.contentleader.ai/v1/';
 const MAX_LINES = 200;
 const CLI_START = '<!-- cli:start -->';
 const CLI_END = '<!-- cli:end -->';
+// Rodea la frase que remite al CLI desde fuera del bloque (por ejemplo, "mira
+// el final de esta skill"): la variante de ClawHub la quita junto con el bloque.
+const POINTER_START = '<!-- cli:pointer:start -->';
+const POINTER_END = '<!-- cli:pointer:end -->';
+const POINTER_BLOCK = /<!-- cli:pointer:start -->[\s\S]*?<!-- cli:pointer:end -->/g;
 
 function parseFrontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -30,30 +35,31 @@ function parseFrontmatter(text) {
 
 // Una sola línea a propósito: los registros de skills leen `description` con
 // parsers distintos y un escalar de YAML en varias líneas (o con > y |) no
-// siempre sobrevive. Se admite entre comillas dobles porque la descripción
-// lleva ": " y sin comillas YAML la tomaría por otro mapeo.
+// siempre sobrevive. Siempre entre comillas dobles: la descripción lleva ": "
+// y sin comillas YAML la tomaría por otro mapeo y el frontmatter no cargaría.
 function descriptionOk(lines) {
   const keyLine = /^[A-Za-z][\w-]*:/;
   // Una línea que no empieza con "llave:" es la continuación de otra.
   if (lines.some((l) => l.trim() !== '' && !keyLine.test(l))) return false;
   const line = lines.find((l) => l.startsWith('description:'));
   if (line === undefined) return false;
-  let value = line.slice('description:'.length).trim();
-  if (value.startsWith('"')) {
-    if (value.length < 2 || !value.endsWith('"')) return false;
-    value = value.slice(1, -1);
-  }
-  if (value === '' || value === '>' || value === '|' || /^[>|][-+]?$/.test(value)) return false;
+  const quoted = line.slice('description:'.length).trim();
+  if (quoted.length < 2 || !quoted.startsWith('"') || !quoted.endsWith('"')) return false;
+  const value = quoted.slice(1, -1);
   const length = [...value].length;
   return length >= 60 && length <= 500;
 }
+
+// Bloques de código con cerca de ``` o de ~~~; Markdown acepta las dos y un
+// curl en cualquiera de ellas es un comando que el agente puede copiar.
+const FENCE = /^(```|~~~)[^\n]*\n([\s\S]*?)^\1/gm;
 
 // Cada comando `curl` de los bloques de código, con las líneas continuadas
 // por "\" ya unidas.
 function curlCommands(text) {
   const commands = [];
-  for (const block of text.matchAll(/^```[^\n]*\n([\s\S]*?)^```/gm)) {
-    const joined = block[1].replace(/\\\n/g, ' ');
+  for (const block of text.matchAll(FENCE)) {
+    const joined = block[2].replace(/\\\n/g, ' ');
     for (const line of joined.split('\n')) {
       if (line.trim().startsWith('#')) continue;
       if (/(^|[\s;|&(])curl\s/.test(line)) commands.push(line);
@@ -63,6 +69,31 @@ function curlCommands(text) {
 }
 
 const DATA_ARG = /(?:^|\s)(?:-d|--data(?:-raw|-binary|-urlencode)?)\s+('[^']*'|"[^"]*"|\S+)/g;
+
+// Los `curl` en código en línea suelen ser descargas con una URL de ejemplo
+// ('URL'), que no llevan cabeceras de la API. Lo que no puede pasar es que
+// nombren otro host: eso se revisa igual que en un bloque.
+function inlineCurlHostProblem(text) {
+  const prose = text.replace(FENCE, '');
+  for (const m of prose.matchAll(/`([^`\n]+)`/g)) {
+    if (!/(^|[\s;|&(])curl\s/.test(m[1])) continue;
+    const urls = m[1].replace(DATA_ARG, ' ').match(/https?:\/\/[^\s'"]+/g) ?? [];
+    if (urls.some((u) => !u.startsWith(API_PREFIX))) return true;
+  }
+  return false;
+}
+
+// El bloque cli vive dentro de "## Key": ahí lo busca quien llega a esa
+// sección desde el resto de la skill, y la variante de ClawHub pone en su
+// lugar cómo conseguir la key.
+function cliBlockInKey(text, block) {
+  const at = text.indexOf(block);
+  const headings = [...text.matchAll(/^## (.*)$/gm)];
+  const owner = headings.filter((h) => h.index < at).pop();
+  if (!owner || owner[1].trim() !== 'Key') return false;
+  const next = headings.find((h) => h.index > at);
+  return next === undefined || next.index > at + block.length;
+}
 
 function checkCurl(command) {
   const problems = [];
@@ -93,6 +124,7 @@ export function checkSkill(dirName, text) {
   const commands = curlCommands(text);
   if (commands.length === 0) found.add('no-curl');
   for (const c of commands) for (const p of checkCurl(c)) found.add(p);
+  if (inlineCurlHostProblem(text)) found.add('curl-host');
 
   if (!text.includes('signup_url')) found.add('no-signup-url');
   if (!text.includes('npx contentleader login')) found.add('no-login-hint');
@@ -108,7 +140,15 @@ export function checkSkill(dirName, text) {
   const ends = text.split(CLI_END).length - 1;
   const blocks = text.match(/<!-- cli:start -->[\s\S]*?<!-- cli:end -->/g) ?? [];
   if (starts !== 1 || ends !== 1 || blocks.length !== 1) found.add('cli-block-count');
-  const outside = blocks.reduce((t, b) => t.replace(b, ''), text);
+  else if (!cliBlockInKey(text, blocks[0])) found.add('cli-block-place');
+
+  const pointerStarts = text.split(POINTER_START).length - 1;
+  const pointerEnds = text.split(POINTER_END).length - 1;
+  const pointers = text.match(POINTER_BLOCK) ?? [];
+  if (pointerStarts > 1 || pointerStarts !== pointerEnds || pointers.length !== pointerStarts) {
+    found.add('cli-pointer-count');
+  }
+  const outside = [...blocks, ...pointers].reduce((t, b) => t.replace(b, ''), text);
   if (/\bnpx\b/.test(outside)) found.add('npx-outside-cli');
 
   if (text.replace(/\n+$/, '').split('\n').length > MAX_LINES) found.add('too-long');
@@ -117,7 +157,7 @@ export function checkSkill(dirName, text) {
     'frontmatter', 'name-mismatch', 'description-format', 'no-english-summary',
     'no-curl', 'curl-header', 'curl-host', 'curl-content-type',
     'no-signup-url', 'no-login-hint', 'no-api-key-env', 'no-bearer', 'no-publish-disclaimer',
-    'cli-block-count', 'npx-outside-cli', 'too-long',
+    'cli-block-count', 'cli-block-place', 'cli-pointer-count', 'npx-outside-cli', 'too-long',
   ];
   return order.filter((p) => found.has(p));
 }

@@ -20,6 +20,14 @@ Para TikTok o un carrusel de imágenes usa la skill `carrusel`: TikTok no es un 
 
 ## Cómo
 
+**0. La key.** Antes de cualquier llamada, comprueba sin imprimirla que la variable `CONTENTLEADER_API_KEY` tiene valor:
+
+```bash
+test -n "$CONTENTLEADER_API_KEY" && echo "hay key" || echo "falta la key"
+```
+
+Si falta, no llames a la API: los `curl` de abajo mandarían una cabecera vacía y la respuesta sería un 401 que dice que la key "no es válida o fue revocada", aunque la persona nunca haya tenido una. Ve directo a la sección Key, al final.
+
 **1. La marca.** Si la persona tiene varias marcas, pregúntale cuál usar. Para listarlas:
 
 ```bash
@@ -56,11 +64,9 @@ curl -sS https://api.contentleader.ai/v1/trabajos/TRABAJO_ID \
   -H "Authorization: Bearer $CONTENTLEADER_API_KEY"
 ```
 
-Responde siempre HTTP 200; lo que importa es `estado`. Repite cada 3 a 5 segundos hasta `listo` o `fallido`. Consultar no gasta nada.
+Responde siempre HTTP 200; lo que importa es `estado`. Repite cada 3 a 5 segundos hasta `listo` o `fallido`. Consultar no gasta nada. Si después de unos 10 minutos sigue sin terminar, deja de consultar: dile a la persona que su trabajo sigue en proceso y dale el `trabajo_id` para revisarlo más tarde.
 
 **Nunca repitas el `POST` si no sabes cómo terminó** (se cortó la conexión, se acabó el tiempo, la respuesta no fue JSON): el trabajo pudo crearse y ya gastó una generación. Si tienes el `trabajo_id`, consúltalo. Si no lo tienes, explícale a la persona lo que pasó y pregúntale antes de pedir otro.
-
-Si puedes correr comandos, el CLI hace todo esto y guarda el id por ti: mira el final de esta skill.
 
 ## Cómo leer la respuesta
 
@@ -69,7 +75,7 @@ Un trabajo `listo` (forma abreviada, valores de ejemplo):
 ```json
 {
   "trabajo_id": "9b8a7c6d-1234-4abc-8def-0123456789ab", "tipo": "generar", "estado": "listo",
-  "consulta": "/v1/trabajos/9b8a7c6d-1234-4abc-8def-0123456789ab", "creado": "2026-11-13T18:03:11.482Z",
+  "consulta": "/v1/trabajos/9b8a7c6d-1234-4abc-8def-0123456789ab", "creado": "2026-11-13T18:03:11.482131+00:00",
   "piezas": [
     { "canal": "linkedin", "texto": "El cierre fiscal no tiene por qué ser una carrera contra el reloj. …", "tics_final": 0,
       "imagenes": ["https://…/pieza.png?token=…"],
@@ -81,7 +87,7 @@ Un trabajo `listo` (forma abreviada, valores de ejemplo):
 - `piezas`: una por canal pedido.
   - `canal` y `texto`: el texto listo para copiar. Muéstralo completo, sin resumirlo ni reescribirlo.
   - `tics_final`: cuántos rasgos de texto que suena a robot detecta la API en el texto final. 0 es lo ideal; si es más, díselo a la persona.
-  - `imagenes`: cero o una URL de imagen. **Pueden llegar unos minutos después del primer `listo`** (al principio viene `[]`): si la persona espera la imagen, vuelve a consultar el trabajo en un par de minutos. Las URLs duran 1 hora y cada consulta da URLs nuevas. Para bajar una, va **sin** `Authorization`: `curl -sS -o imagen.png 'URL'`.
+  - `imagenes`: cero o una URL de imagen. **Pueden llegar después del primer `listo`** (al principio viene `[]`): si la persona espera la imagen, vuelve a consultar el trabajo más tarde. Las URLs duran 1 hora y cada consulta da URLs nuevas. Para bajar una, va **sin** `Authorization`: `curl -sS -o imagen.png 'URL'`.
   - `fuentes`: de dónde salen los datos (`hecho`, `url`, `fecha`, que puede ser `null`). Muéstralas para que la persona las verifique antes de publicar.
 - `fallido` trae `mensaje`: muéstralo. Un trabajo fallido no se descuenta de su plan; pregúntale si quiere intentar de nuevo.
 
@@ -98,19 +104,17 @@ Un error llega con un HTTP 4xx o 5xx y este cuerpo:
 ```
 
 - **401, 402 o 429** (`unauthorized`, `quota_exceeded`, `rate_limited`): muéstrale a la persona el `message` y el `signup_url` de la respuesta, tal cual. **No reintentes en bucle.** Un 402 suele decir que ya usó las generaciones de su plan o que su suscripción no está activa.
-- **401 con key**: la key es inválida o fue revocada. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key). No reintentes.
+- **401 con key**: la key es inválida o fue revocada. Dile a la persona que su key ya no sirve y que cree otra (abajo, en Key); sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents. No reintentes.
 - **400** (`invalid_input`): corrige con lo que dice `message` (tema muy corto, canal que no existe, canales repetidos, falta `Content-Type`). Si dice que su workspace no tiene marca, hay que crearla primero.
 - **404** (`not_found`): la marca o el trabajo no existen en su cuenta. Revisa el `brand_id` con `GET /v1/marcas` o el `trabajo_id`.
 - **500** (`internal`): si el `message` dice que no se descontó de su cuota, no se creó nada y puedes intentar una vez más con el OK de la persona. Cualquier otra falla del servicio o una respuesta que no es JSON es ambigua: aplica la regla de arriba y no repitas el `POST`.
 
 ## Key
 
-Obligatoria. Cada llamada lleva `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"`; sin key la API responde 401 con un `signup_url` para crear la cuenta.
+Obligatoria. Cada llamada lleva `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"`, así que con la variable vacía no llames (paso 0): primero hay que conseguir la key.
 
 Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 
 ### Cómo conseguir la key
 
-En esta versión de la skill no hay CLI: todo va con los `curl` de arriba.
-
-Sin key esta herramienta no funciona. Si `CONTENTLEADER_API_KEY` no está definida (o la API responde 401 con "Falta la API key"), pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**; usa `Authorization: Bearer $CONTENTLEADER_API_KEY` con los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar.
+Sin key esta herramienta no funciona. Si la comprobación del paso 0 dice que `CONTENTLEADER_API_KEY` está vacía, no llames a la API: pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**. Con la variable definida, usa los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.
