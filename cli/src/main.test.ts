@@ -14,6 +14,8 @@ import { CliError, UsageError } from './errors.js';
 import { API_BASE } from './api-client.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, commandSpec } from './help.js';
 import { fakeKey, jsonResponse, memoryDeps } from './test-support.js';
+import { runGenerar } from './commands/generar.js';
+import { runTrabajo } from './commands/trabajo.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -315,4 +317,9 @@ test('Ctx.json refleja --json solo como bandera real', async () => {
 test('defaultHandlers registra brand-kit y marcas', () => {
   assert.equal(defaultHandlers['brand-kit'], runBrandKit);
   assert.equal(defaultHandlers.marcas, runMarcasCommand);
+});
+
+test('defaultHandlers registra generar y trabajo', () => {
+  assert.equal(defaultHandlers.generar, runGenerar);
+  assert.equal(defaultHandlers.trabajo, runTrabajo);
 });

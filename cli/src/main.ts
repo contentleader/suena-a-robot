@@ -3,8 +3,10 @@ import type { Deps } from './deps.js';
 import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
 import { runLogin } from './commands/login.js';
 import { runBrandKit } from './commands/brand-kit.js';
+import { runGenerar } from './commands/generar.js';
 import { runMarcas } from './commands/marcas.js';
 import { runSuenaARobot } from './commands/suena-a-robot.js';
+import { runTrabajo } from './commands/trabajo.js';
 import { resolveApiKey } from './credentials.js';
 import { ApiError, CliError, UsageError, redact } from './errors.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, type CommandName } from './help.js';
@@ -21,6 +23,8 @@ export const defaultHandlers: Partial<Record<CommandName, Handler>> = {
   'suena-a-robot': runSuenaARobot,
   'brand-kit': runBrandKit,
   marcas: runMarcas,
+  generar: runGenerar,
+  trabajo: runTrabajo,
 };
 
 export async function main(

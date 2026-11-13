@@ -1,4 +1,5 @@
 import type { Deps } from './deps.js';
+import type { JobView } from './jobs.js';
 
 // Con --json, stdout es SOLO esto: un arnés de agente lo pasa a JSON.parse, y
 // cualquier línea de apoyo (aviso, progreso) lo rompería.
@@ -127,4 +128,92 @@ export function renderMarcas(marcas: PublicBrand[]): string {
       .map((m) => `${oneLine(m.id)}  ${oneLine(m.nombre)}  (${oneLine(m.trato)})${m.por_defecto ? ' · por defecto' : ''}`)
       .join('\n') + '\n'
   );
+}
+
+/**
+ * Una URL que viene del servidor. Si trae controles, espacios o marcas de
+ * dirección no se imprime cruda: quitarlos la cambiaría en silencio, y una URL
+ * firmada alterada no sirve para nada.
+ */
+export function safeUrl(value: unknown): string {
+  const text = String(value ?? '');
+  if (text === '' || oneLine(text) !== text || /\s/.test(text)) return '[enlace omitido: trae caracteres no válidos]';
+  return text;
+}
+
+type Source = { hecho?: unknown; url?: unknown };
+
+function renderFuentes(fuentes: unknown): string[] {
+  const items = (Array.isArray(fuentes) ? fuentes : []).filter((f): f is Source => f !== null && typeof f === 'object');
+  if (items.length === 0) return [];
+  return ['Fuentes:', ...items.map((f) => `- ${oneLine(f.hecho)} (${safeUrl(f.url)})`)];
+}
+
+function renderPieza(pieza: Record<string, unknown>, jobId: string): string[] {
+  const lines = [`── ${oneLine(pieza.canal)} ──`, block(pieza.texto), `Tics restantes: ${oneLine(pieza.tics_final)}`];
+  const urls = (Array.isArray(pieza.imagenes) ? pieza.imagenes : []).filter((u) => typeof u === 'string' && u !== '');
+  if (urls.length === 0) {
+    // El servidor encola las imágenes después de marcar el trabajo listo.
+    lines.push(
+      `Imágenes: todavía no hay. Si tu plan las incluye, aparecen unos minutos después: npx contentleader trabajo ${oneLine(jobId)}`,
+    );
+  } else {
+    for (const u of urls) lines.push(`Imágenes: ${safeUrl(u)} (válida 1 hora)`);
+  }
+  lines.push(...renderFuentes(pieza.fuentes));
+  return lines;
+}
+
+function renderLamina(lamina: Record<string, unknown>): string {
+  // El texto de una lámina puede traer saltos de línea: las siguientes líneas
+  // se sangran para que no parezcan otra lámina.
+  const text = block(lamina.texto).split('\n').join('\n   ');
+  return `${oneLine(lamina.n)}. ${oneLine(lamina.rol)}: ${text}`;
+}
+
+function objects(value: unknown): Record<string, unknown>[] {
+  return (Array.isArray(value) ? value : []).filter((x): x is Record<string, unknown> => x !== null && typeof x === 'object');
+}
+
+export function renderJob(view: JobView): string {
+  const id = oneLine(view.trabajo_id);
+  if (view.estado === 'fallido') return `${oneLine(view.mensaje ?? 'El trabajo falló. No se descontó de tu cuota; intenta de nuevo.')}\n`;
+  if (view.estado !== 'listo') {
+    return `Trabajo ${id}: ${oneLine(view.estado)}. Vuelve a consultar con: npx contentleader trabajo ${id}\n`;
+  }
+
+  const lines: string[] = [];
+  if (view.tipo === 'generar') {
+    const piezas = objects(view.piezas);
+    piezas.forEach((p, i) => {
+      if (i > 0) lines.push('');
+      lines.push(...renderPieza(p, view.trabajo_id));
+    });
+    if (piezas.length === 0) lines.push('El trabajo terminó sin piezas.');
+  } else if (view.tipo === 'carrusel') {
+    lines.push(...objects(view.laminas).map(renderLamina));
+    if (typeof view.caption === 'string' && view.caption !== '') lines.push('', 'Caption:', block(view.caption));
+    // Los hashtags ya traen "#": se unen tal cual.
+    const hashtags = (Array.isArray(view.hashtags) ? view.hashtags : []).map(oneLine).filter((h) => h !== '');
+    if (hashtags.length > 0) lines.push('', `Hashtags: ${hashtags.join(' ')}`);
+    // Los avisos son textos ya listos en español, no códigos.
+    const avisos = (Array.isArray(view.avisos) ? view.avisos : []).map(oneLine).filter((a) => a !== '');
+    if (avisos.length > 0) lines.push('', 'Avisos:', ...avisos);
+    const fuentes = renderFuentes(view.fuentes);
+    if (fuentes.length > 0) lines.push('', ...fuentes);
+    const zip =
+      view.zip && typeof view.zip === 'object'
+        ? Object.entries(view.zip as Record<string, unknown>).filter(([, u]) => typeof u === 'string' && u !== '')
+        : [];
+    if (zip.length > 0) {
+      lines.push('', ...zip.map(([plataforma, u]) => `Zip ${oneLine(plataforma)}: ${safeUrl(u)}`), '(enlaces válidos 1 hora)');
+    }
+  } else {
+    // Un tipo que este cliente no conoce se muestra completo, sin adivinar.
+    // JSON.stringify no escapa las marcas de dirección: se escapan aquí.
+    return (
+      JSON.stringify(view, null, 2).replace(CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n'
+    );
+  }
+  return lines.join('\n') + '\n';
 }
