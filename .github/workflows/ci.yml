@@ -1,0 +1,56 @@
+# CI del repo público. No usa secretos a propósito: el cliente se prueba contra
+# un servidor local de mentira y el chequeo de higiene solo lee archivos.
+#
+# La matriz de Node 18 a 24 existe por una razón concreta: el `fetch` de Node 18
+# imprime un aviso experimental en stderr y las APIs cambian entre versiones; el
+# CLI promete stderr limpio y compatibilidad con todas.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Un push nuevo a la misma rama deja obsoleta la corrida anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# El workflow solo lee el repo; sin esto el GITHUB_TOKEN hereda los permisos
+# por defecto, que pueden ser de escritura.
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 20, 22, 24]
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: cli/package-lock.json
+      - run: npm ci
+      # Compila y corre todas las pruebas, incluida la aceptación con el binario.
+      - run: npm test
+      - run: node scripts/check-pack.mjs
+
+  repo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run test:scripts
+      - run: node scripts/check-public.mjs

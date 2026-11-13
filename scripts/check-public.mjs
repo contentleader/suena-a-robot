@@ -118,6 +118,26 @@ export async function scanRepo(root) {
       }
     }
   }
+  // npm empaqueta cli/LICENSE y no sube a buscar la de la raíz; si las dos se
+  // separan, el paquete publicado llevaría una licencia distinta a la del repo.
+  // Si cli/LICENSE no existe no se reporta aquí: eso lo atrapa check-pack.
+  let copy = null;
+  try {
+    copy = await readFile(join(root, 'cli', 'LICENSE'));
+  } catch {
+    /* sin copia */
+  }
+  if (copy !== null) {
+    let original = null;
+    try {
+      original = await readFile(join(root, 'LICENSE'));
+    } catch {
+      /* sin original: la copia no coincide con nada */
+    }
+    if (original === null || !copy.equals(original)) {
+      findings.push({ path: 'cli/LICENSE', line: 0, rule: 'cli-license-copy' });
+    }
+  }
   return findings;
 }
 

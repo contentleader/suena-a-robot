@@ -204,3 +204,20 @@ test('el hallazgo no contiene el texto encontrado', () => {
   const dump = JSON.stringify(checkText('f', text));
   for (const s of ['AIza', 'ghp_', 'sk-ant-']) assert.ok(!dump.includes(s));
 });
+
+test('cli/LICENSE idéntica a LICENSE: sin hallazgo; alterada: cli-license-copy', async () => {
+  const root = await tmp();
+  await mkdir(join(root, 'cli'));
+  await writeFile(join(root, 'LICENSE'), 'MIT License\n\nCopyright (c) 2026 contentleader\n');
+  await writeFile(join(root, 'cli', 'LICENSE'), 'MIT License\n\nCopyright (c) 2026 contentleader\n');
+  assert.deepEqual(await scanRepo(root), []);
+
+  await writeFile(join(root, 'cli', 'LICENSE'), 'MIT License\n\nCopyright (c) 2026 otra persona\n');
+  assert.deepEqual(await scanRepo(root), [{ path: 'cli/LICENSE', line: 0, rule: 'cli-license-copy' }]);
+});
+
+test('sin cli/LICENSE no hay hallazgo de copia (de que falte se encarga el chequeo del paquete)', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'LICENSE'), 'MIT License\n');
+  assert.deepEqual(await scanRepo(root), []);
+});
