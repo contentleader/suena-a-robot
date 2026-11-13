@@ -57,8 +57,12 @@ export async function saveCredentials(deps: PathDeps, creds: StoredCredentials):
   // El sufijo aleatorio evita que dos `login` simultáneos pisen el mismo
   // temporal; `wx` falla en vez de abrir uno ajeno.
   const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  // Solo se borra lo que este proceso llegó a crear: si `open` falla con
+  // EEXIST, el temporal es de alguien más.
+  let created = false;
   try {
     const handle = await open(tmp, 'wx', 0o600);
+    created = true;
     try {
       await handle.writeFile(body, 'utf8');
       // Sin esto, un corte de luz tras el rename podría dejar el archivo vacío.
@@ -68,7 +72,7 @@ export async function saveCredentials(deps: PathDeps, creds: StoredCredentials):
     }
     await rename(tmp, path);
   } catch (e) {
-    await unlink(tmp).catch(() => undefined);
+    if (created) await unlink(tmp).catch(() => undefined);
     throw e;
   }
   return path;

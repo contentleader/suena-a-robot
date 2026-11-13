@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,8 @@ const DEVICE_CODE = 'k3Jx9sQ2mVb7LwT0aZpRfYcN1uHdE5oGiXtWqAeMrSg';
 const USER_CODE = 'BCDF-4567';
 const URL_OPEN = 'https://contentleader.ai/conectar?code=BCDF-4567&ref=cli';
 const KEY = fakeKey('TESTKEY0001');
+// El prefijo de muestra del servidor son 12 caracteres y son el inicio de la key.
+const PREFIX = fakeKey('TEST');
 
 const codeBody = (over: Record<string, unknown> = {}) => ({
   codigo_usuario: USER_CODE,
@@ -26,7 +28,7 @@ const approved = (over: Record<string, unknown> = {}) =>
   jsonResponse(200, {
     estado: 'aprobado',
     api_key: KEY,
-    prefijo: 'cl_live_ab12',
+    prefijo: PREFIX,
     workspace: { id: 'w-1', nombre: 'Mi marca' },
     ...over,
   });
@@ -88,7 +90,7 @@ async function setup(opts: {
 
 const noLeaks = (s: { out: () => string; err: () => string }) => {
   const all = s.out() + s.err();
-  // El prefijo corto ("cl_live_ab12…") sí se muestra a propósito; lo que no
+  // El prefijo corto ("cl_live_TEST…") sí se muestra a propósito; lo que no
   // puede salir es la key ni nada con forma de key completa.
   assert.ok(!all.includes(KEY), 'la key salió por pantalla');
   assert.ok(!all.includes('TESTKEY0001'), 'el cuerpo de la key salió por pantalla');
@@ -105,7 +107,7 @@ test('código, dos pendientes y aprobado: guarda la key, imprime url y código, 
     assert.ok(s.out().includes(URL_OPEN));
     assert.ok(s.out().includes(`Código: ${USER_CODE} (debe coincidir con el que ves en la página)`));
     assert.ok(s.out().includes('Esperando tu confirmación…'));
-    assert.ok(s.out().includes(`Listo. Conectado a Mi marca. La key (cl_live_ab12…) quedó guardada en ${credentialsPath(s.deps)}.`));
+    assert.ok(s.out().includes(`Listo. Conectado a Mi marca. La key (${PREFIX}…) quedó guardada en ${credentialsPath(s.deps)}.`));
     assert.equal(s.tokenCalls().length, 3);
     assert.equal(s.err(), '');
     noLeaks(s);
@@ -163,11 +165,13 @@ test('pendiente con intervalo 10: el siguiente sleep es de 10 s', async () => {
   }
 });
 
-test('un intervalo absurdo del servidor se acota', async () => {
-  const s = await setup({ tokens: [pending(0), pending(9999), approved()] });
+test('un intervalo fuera de rango se acota a 1 o 30 s, y uno que no es número cae a 5', async () => {
+  const s = await setup({
+    tokens: [pending(0), pending(9999), jsonResponse(200, { estado: 'pendiente', intervalo: 'rápido' }), approved()],
+  });
   try {
     assert.equal(await s.run(), 0);
-    assert.deepEqual(s.sleeps, [5000, 5000, 5000]);
+    assert.deepEqual(s.sleeps, [5000, 1000, 30000, 5000]);
   } finally {
     await s.cleanup();
   }
@@ -195,6 +199,7 @@ test('400 u otro 4xx en el sondeo termina de inmediato con el mensaje de la API'
       assert.match(s.err(), /Algo no cuadra\./);
       assert.equal(s.tokenCalls().length, 1);
       assert.equal(await readStoredKey(s.deps), null);
+      noLeaks(s);
     } finally {
       await s.cleanup();
     }
@@ -254,6 +259,7 @@ test('el reloj pasa expira_en + 5 s: salida 1 con "venció" y el último sleep s
     // Tope de 12 s: 5 + 5 y lo que falta (2), nunca un tercer 5.
     assert.deepEqual(s.sleeps, [5000, 5000, 2000]);
     assert.equal(s.tokenCalls().length, 2);
+    noLeaks(s);
   } finally {
     await s.cleanup();
   }
@@ -298,7 +304,7 @@ test('workspace null: el mensaje final no truena', async () => {
   const s = await setup({ tokens: [approved({ workspace: null })] });
   try {
     assert.equal(await s.run(), 0);
-    assert.ok(s.out().includes(`Listo. La key (cl_live_ab12…) quedó guardada en ${credentialsPath(s.deps)}.`));
+    assert.ok(s.out().includes(`Listo. La key (${PREFIX}…) quedó guardada en ${credentialsPath(s.deps)}.`));
   } finally {
     await s.cleanup();
   }
@@ -329,6 +335,7 @@ test('aprobado sin api_key válida: error sin guardar nada', async () => {
       assert.equal(await s.run(), 1, String(bad));
       assert.match(s.err(), /La API no devolvió una key\. Corre npx contentleader login otra vez\./);
       assert.equal(await readStoredKey(s.deps), null);
+      noLeaks(s);
     } finally {
       await s.cleanup();
     }
@@ -360,6 +367,7 @@ test('429 al pedir el código: sale por el camino de ApiError con su mensaje y s
     assert.match(s.err(), /Pediste demasiados códigos hoy\./);
     assert.match(s.err(), /https:\/\/contentleader\.ai\/conectar\?ref=cli/);
     assert.equal(s.tokenCalls().length, 0);
+    noLeaks(s);
   } finally {
     await s.cleanup();
   }
@@ -396,6 +404,113 @@ test('un error de red al pedir el código no filtra nada', async () => {
     assert.equal(await s.run(), 1);
     assert.match(s.err(), /No pudimos conectar con la API de contentleader/);
     noLeaks(s);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('un prefijo de más de 12 caracteres o que no es el inicio de la key no se imprime', async () => {
+  for (const prefijo of [`${PREFIX}X`, fakeKey('ZZZZ')]) {
+    const s = await setup({ tokens: [approved({ prefijo })] });
+    try {
+      assert.equal(await s.run(), 0, prefijo);
+      assert.ok(s.out().includes('La key quedó guardada en'), prefijo);
+      assert.ok(!s.out().includes(prefijo), prefijo);
+    } finally {
+      await s.cleanup();
+    }
+  }
+});
+
+test('un 200 sin estado válido cuenta como transitorio y el siguiente sondeo sigue', async () => {
+  const s = await setup({ tokens: [jsonResponse(200, {}), approved()] });
+  try {
+    assert.equal(await s.run(), 0);
+    assert.equal(s.tokenCalls().length, 2);
+    assert.equal(await readStoredKey(s.deps), KEY);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('un 404 tras un tropiezo transitorio avisa que la key pudo haberse creado', async () => {
+  const net = () => {
+    throw new TypeError('fetch failed');
+  };
+  for (const stumble of [serverError, net]) {
+    const s = await setup({ tokens: [stumble, gone()] });
+    try {
+      assert.equal(await s.run(), 1);
+      assert.match(s.err(), /Este código ya no es válido/);
+      assert.match(
+        s.err(),
+        /Si alcanzaste a confirmar en el navegador, es posible que tu key sí se haya creado: revísala o revócala en https:\/\/contentleader\.ai\/agents y corre npx contentleader login otra vez\./,
+      );
+      noLeaks(s);
+    } finally {
+      await s.cleanup();
+    }
+  }
+});
+
+test('un 404 sin tropiezos previos no lleva ese aviso, aunque un sondeo bueno haya precedido', async () => {
+  const s = await setup({ tokens: [pending(), gone()] });
+  try {
+    assert.equal(await s.run(), 1);
+    assert.ok(!s.err().includes('es posible que tu key sí se haya creado'));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('cada sondeo lleva un plazo igual a lo que falta, entre 1 y 30 s', async () => {
+  const timeouts: number[] = [];
+  const original = AbortSignal.timeout.bind(AbortSignal);
+  const spy = mock.method(AbortSignal, 'timeout', (ms: number) => {
+    timeouts.push(ms);
+    return original(ms);
+  });
+  const s = await setup({
+    code: jsonResponse(200, codeBody({ expira_en: 7 })),
+    tokens: [pending(), pending(), pending()],
+  });
+  try {
+    await s.run();
+    // Un vuelo del código (30 s por omisión) y dos sondeos: a los 5 s faltan 7
+    // s; a los 10 s faltan 2 s.
+    assert.deepEqual(timeouts, [30000, 7000, 2000]);
+  } finally {
+    spy.mock.restore();
+    await s.cleanup();
+  }
+  const long = await setup({ tokens: [approved()] });
+  const spy2 = mock.method(AbortSignal, 'timeout', (ms: number) => {
+    timeouts.push(ms);
+    return original(ms);
+  });
+  timeouts.length = 0;
+  try {
+    await long.run();
+    assert.deepEqual(timeouts, [30000, 30000]);
+  } finally {
+    spy2.mock.restore();
+    await long.cleanup();
+  }
+});
+
+test('un error inesperado con CONTENTLEADER_DEBUG=1 no deja ver la key ni el código de dispositivo', async () => {
+  const s = await setup({ tokens: [pending()], env: { CONTENTLEADER_DEBUG: '1' } });
+  try {
+    const realSleep = s.deps.sleep;
+    let n = 0;
+    s.deps.sleep = (ms) => {
+      if (++n === 2) throw new Error(`falló con ${KEY} y ${DEVICE_CODE}`);
+      return realSleep(ms);
+    };
+    assert.equal(await s.run(), 1);
+    assert.match(s.err(), /Error inesperado/);
+    assert.ok(s.err().includes('at '), 'con DEBUG se imprime el stack');
+    assert.ok(!s.err().includes(KEY));
   } finally {
     await s.cleanup();
   }

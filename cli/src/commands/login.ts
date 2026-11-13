@@ -19,6 +19,8 @@ type CodeResponse = {
 };
 
 const AGAIN = 'Corre `npx contentleader login` otra vez.';
+const KEY_MAY_EXIST =
+  'Si alcanzaste a confirmar en el navegador, es posible que tu key sí se haya creado: revísala o revócala en https://contentleader.ai/agents y corre npx contentleader login otra vez.';
 const MAX_TRANSIENT_FAILURES = 3;
 // El servidor cuenta la vigencia desde que emite el código; el margen cubre la
 // latencia de la respuesta y que un sondeo caiga justo en el borde.
@@ -36,11 +38,11 @@ function clean(text: string): string {
 }
 
 // Un intervalo absurdo (0, negativo, enorme) no debe volver el sondeo un
-// martilleo ni una espera eterna.
+// martilleo ni una espera eterna: se acota. Lo que ni siquiera es un número
+// finito no dice nada útil y cae al valor por omisión.
 function safeInterval(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 30
-    ? value
-    : DEFAULT_INTERVAL_SECONDS;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_INTERVAL_SECONDS;
+  return Math.min(30, Math.max(1, value));
 }
 
 function parseCode(raw: unknown): CodeResponse {
@@ -101,6 +103,9 @@ export async function runLogin(ctx: Ctx): Promise<number> {
 
   let interval = code.intervalo;
   let failures = 0;
+  // Se recuerda durante todo el login (no se reinicia con un sondeo bueno):
+  // explica un 404 posterior, ver abajo.
+  let hadTransient = false;
   const expired = () =>
     new CliError(`El código venció antes de que lo confirmaras. ${AGAIN}`);
 
@@ -116,6 +121,8 @@ export async function runLogin(ctx: Ctx): Promise<number> {
       res = await client.request<unknown>('POST', '/conectar/token', {
         body: { codigo_dispositivo: code.codigo_dispositivo },
         sendKey: false,
+        // Un sondeo no debe correr mucho más allá del vencimiento del código.
+        timeoutMs: Math.min(30_000, Math.max(1_000, deadline - deps.now())),
       });
     } catch (e) {
       // 5xx y fallas de red son transitorios: el servidor conserva la
@@ -123,9 +130,18 @@ export async function runLogin(ctx: Ctx): Promise<number> {
       const transient = e instanceof NetworkError || (e instanceof ApiError && !(e.status >= 400 && e.status < 500));
       if (!transient) {
         // 404 (venció o se canceló), 400 u otro 4xx: no hay nada que reintentar.
-        if (e instanceof ApiError) throw new CliError(e.message);
+        if (e instanceof ApiError) {
+          // El servidor entrega la key una sola vez. Si la respuesta con la
+          // key se perdió en el camino (corte de red, timeout, 5xx tras
+          // entregarla), el siguiente sondeo ya ve el código como "vencido" y
+          // da 404, aunque la key sí se haya creado en la cuenta. El cliente
+          // no puede distinguir ese caso de un vencimiento real, así que solo
+          // avisa cuando hubo un tropiezo antes.
+          throw new CliError(e.status === 404 && hadTransient ? `${e.message} ${KEY_MAY_EXIST}` : e.message);
+        }
         throw e;
       }
+      hadTransient = true;
       failures += 1;
       if (failures > MAX_TRANSIENT_FAILURES) {
         throw new CliError(`No pudimos confirmar la conexión. ${AGAIN}`);
@@ -178,10 +194,11 @@ async function finish(ctx: Ctx, body: Record<string, unknown>): Promise<number> 
     );
   }
 
-  // El prefijo ("cl_live_ab12") es solo para que la persona reconozca la key
-  // en el panel, y por eso no pasa por `redact`; si por un error del servidor
-  // trajera la key completa (o algo largo), no se imprime.
-  const showPrefix = prefijo !== null && prefijo.length <= 20 && prefijo !== apiKey;
+  // El prefijo de muestra son 12 caracteres ("cl_live_ab12") y sirve solo
+  // para que la persona reconozca la key en el panel, por eso no pasa por
+  // `redact`. Solo se imprime si cabe en esa medida y de verdad es el inicio
+  // de la key; si no, algo del servidor vino mal y no se arriesga nada.
+  const showPrefix = prefijo !== null && prefijo.length <= 12 && apiKey.startsWith(prefijo);
   const keyPart = showPrefix ? `La key (${stripControl(prefijo)}…)` : 'La key';
   const where = `quedó guardada en ${credentialsPath(deps)}.`;
   const line = workspace

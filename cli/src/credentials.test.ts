@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { syncBuiltinESMExports } from 'node:module';
+// El espacio de nombres ESM está congelado: se simula sobre el objeto CommonJS.
+const nodeCrypto = createRequire(import.meta.url)('node:crypto') as typeof import('node:crypto');
+import { mock } from 'node:test';
 import {
   configDir,
   credentialsPath,
@@ -185,6 +190,29 @@ test('resolveApiKey: sin variable ni archivo es null, nunca una cadena vacía', 
   const s = await sandbox({ CONTENTLEADER_API_KEY: ' ' });
   try {
     assert.equal(await resolveApiKey(s.deps), null);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('si el temporal ya existía (EEXIST) no se borra un archivo ajeno', async () => {
+  const s = await sandbox();
+  try {
+    await mkdir(configDir(s.deps), { recursive: true });
+    // Se fija la parte aleatoria para que el nombre del temporal choque con un
+    // archivo que este proceso no creó.
+    const fixed = Buffer.from('aabbccddeeff', 'hex');
+    const spy = mock.method(nodeCrypto, 'randomBytes', () => fixed);
+    syncBuiltinESMExports();
+    const foreign = `${credentialsPath(s.deps)}.${process.pid}.aabbccddeeff.tmp`;
+    await writeFile(foreign, 'de alguien más');
+    try {
+      await assert.rejects(saveCredentials(s.deps, creds()));
+    } finally {
+      spy.mock.restore();
+      syncBuiltinESMExports();
+    }
+    assert.equal(await readFile(foreign, 'utf8'), 'de alguien más');
   } finally {
     await s.cleanup();
   }

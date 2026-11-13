@@ -25,7 +25,7 @@ function harness(over: { platform?: NodeJS.Platform; env?: Record<string, string
 
 const URL_OK = 'https://contentleader.ai/conectar?code=BCDF-4567&ref=cli';
 
-test('openBrowser: comando por plataforma, sin shell, separado y sin esperar al hijo', async () => {
+test('openBrowser: comando por plataforma, sin shell, separado y sin esperar al hijo', { timeout: 5000 }, async () => {
   const expected: Array<[NodeJS.Platform, string, string[]]> = [
     ['darwin', 'open', [URL_OK]],
     ['linux', 'xdg-open', [URL_OK]],
@@ -42,7 +42,7 @@ test('openBrowser: comando por plataforma, sin shell, separado y sin esperar al 
   }
 });
 
-test('openBrowser: solo https', async () => {
+test('openBrowser: solo https', { timeout: 5000 }, async () => {
   for (const u of ['javascript:alert(1)', 'http://contentleader.ai/x', 'file:///etc/passwd', 'no es una url', '']) {
     const h = harness();
     await h.open(u);
@@ -50,7 +50,7 @@ test('openBrowser: solo https', async () => {
   }
 });
 
-test('openBrowser: con CI o CONTENTLEADER_NO_BROWSER definidas no abre nada', async () => {
+test('openBrowser: con CI o CONTENTLEADER_NO_BROWSER definidas no abre nada', { timeout: 5000 }, async () => {
   for (const env of [{ CI: 'true' }, { CI: '' }, { CONTENTLEADER_NO_BROWSER: '1' }] as Array<Record<string, string>>) {
     const h = harness({ env });
     await h.open(URL_OK);
@@ -58,10 +58,16 @@ test('openBrowser: con CI o CONTENTLEADER_NO_BROWSER definidas no abre nada', as
   }
 });
 
-test('openBrowser: un fallo de spawn (evento o excepción) se traga', async () => {
+test('openBrowser: un fallo de spawn (evento o excepción) se traga', { timeout: 5000 }, async () => {
   for (const mode of ['error', 'throw'] as const) {
     const h = harness({ mode });
     await h.open(URL_OK);
     assert.equal(h.calls.length, 1, mode);
   }
+});
+
+test('openBrowser: abre la URL normalizada (parsed.href), no la cadena cruda', { timeout: 5000 }, async () => {
+  const h = harness();
+  await h.open('https://contentleader.ai');
+  assert.deepEqual(h.calls[0].args, ['https://contentleader.ai/']);
 });

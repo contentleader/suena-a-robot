@@ -70,10 +70,10 @@ export function createOpenBrowser(opts: {
     // no hay shell y la URL viaja como un único argumento.
     const [cmd, args]: [string, string[]] =
       opts.platform === 'darwin'
-        ? ['open', [url]]
+        ? ['open', [parsed.href]]
         : opts.platform === 'win32'
-          ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
-          : ['xdg-open', [url]];
+          ? ['rundll32', ['url.dll,FileProtocolHandler', parsed.href]]
+          : ['xdg-open', [parsed.href]];
     await new Promise<void>((resolve) => {
       try {
         const child = opts.spawn(cmd, args, { stdio: 'ignore', detached: true });
