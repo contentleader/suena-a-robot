@@ -37,10 +37,14 @@ export function parseArgs(argv: string[], defs: readonly FlagDef[]): ParsedArgs 
       result.help = true;
       continue;
     }
-    if (!token.startsWith('--')) {
+    // Un "-" solo es la marca de "lee stdin" y sigue siendo posicional; otro
+    // token de un guion (-json, -j) es casi siempre un typo, y como posicional
+    // viajaría a la API pegado al texto sin que nadie lo note.
+    if (token === '-' || !token.startsWith('-')) {
       result.positionals.push(token);
       continue;
     }
+    if (!token.startsWith('--')) throw new UsageError(`Opción desconocida ${token}`);
 
     const eq = token.indexOf('=');
     const name = eq === -1 ? token.slice(2) : token.slice(2, eq);

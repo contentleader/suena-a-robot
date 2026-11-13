@@ -69,3 +69,40 @@ test('sin banderas, booleans trae solo las declaradas en false', () => {
   assert.deepEqual(r.strings, {});
   assert.equal(r.help, false);
 });
+
+test('--tema= da cadena vacía', () => {
+  assert.equal(parseArgs(['--tema='], defs).strings.tema, '');
+});
+
+test('--tema -h consume -h como valor y no activa help', () => {
+  const r = parseArgs(['--tema', '-h'], defs);
+  assert.equal(r.strings.tema, '-h');
+  assert.equal(r.help, false);
+});
+
+test('una bandera string consume -- como valor y el resto se sigue leyendo', () => {
+  const r = parseArgs(['--tema', '--', '--json'], defs);
+  assert.equal(r.strings.tema, '--');
+  assert.equal(r.booleans.json, true);
+});
+
+test('--json= es error', () => {
+  assert.throws(() => parseArgs(['--json='], defs), UsageError);
+});
+
+test('un - solo es posicional (marca de stdin)', () => {
+  assert.deepEqual(parseArgs(['-'], defs).positionals, ['-']);
+});
+
+test('un token de un guion desconocido es error de uso', () => {
+  assert.throws(() => parseArgs(['-x'], defs), (e: unknown) => {
+    assert.ok(e instanceof UsageError);
+    assert.match(e.message, /Opción desconocida -x/);
+    return true;
+  });
+  assert.throws(() => parseArgs(['texto', '-json'], defs), /Opción desconocida -json/);
+});
+
+test('después de -- un -x es posicional', () => {
+  assert.deepEqual(parseArgs(['--', '-x'], defs).positionals, ['-x']);
+});
