@@ -10,7 +10,7 @@ Hay tres caminos. Los tres hablan con la misma API.
 
 ### 1. En tu terminal, con el CLI
 
-No instalas nada: corre con `npx` y Node 18 o más reciente.
+No instalas nada: corre con `npx` y Node 24 o más reciente.
 
 ```bash
 npx contentleader suena-a-robot "En el mundo actual, la innovación es clave para el éxito de tu negocio."

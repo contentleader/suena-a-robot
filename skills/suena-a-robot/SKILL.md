@@ -97,7 +97,7 @@ Los `curl` leen la key de la variable de entorno `CONTENTLEADER_API_KEY`. Nunca 
 <!-- cli:start -->
 ### Con el CLI, si puedes correr comandos
 
-El CLI de contentleader (necesita Node 18 o más reciente) arma la petición por ti. Con un texto corto:
+El CLI de contentleader (necesita Node 24 o más reciente) arma la petición por ti. Con un texto corto:
 
 ```bash
 npx contentleader suena-a-robot --json -- "En el mundo actual, la innovación es clave para el éxito de tu negocio."

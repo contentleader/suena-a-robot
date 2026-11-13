@@ -104,7 +104,7 @@ Los `curl` leen la key de la variable de entorno `CONTENTLEADER_API_KEY`. Nunca 
 <!-- cli:start -->
 ### Con el CLI, si puedes correr comandos
 
-El CLI de contentleader (necesita Node 18 o más reciente) hace la misma llamada:
+El CLI de contentleader (necesita Node 24 o más reciente) hace la misma llamada:
 
 ```bash
 npx contentleader brand-kit https://sitio.mx --json

@@ -2,9 +2,9 @@
 
 Cliente de línea de comandos de [contentleader](https://contentleader.ai): detecta si un texto suena a robot, arma un Brand Kit a partir de un sitio, y genera contenido y carruseles con tu marca.
 
-*(English: command-line client for the contentleader API. Detect AI-sounding Spanish text, build a brand kit from a website, generate content and carousels. Zero runtime dependencies, Node 18 or newer.)*
+*(English: command-line client for the contentleader API. Detect AI-sounding Spanish text, build a brand kit from a website, generate content and carousels. Zero runtime dependencies, Node 24 or newer.)*
 
-No necesitas instalar nada: corre con `npx`. Requiere Node 18 o más reciente.
+No necesitas instalar nada: corre con `npx`. Requiere Node 24 o más reciente.
 
 ## Empieza
 

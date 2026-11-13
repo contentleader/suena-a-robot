@@ -128,7 +128,7 @@ Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 <!-- cli:start -->
 ### Con el CLI, si puedes correr comandos
 
-El CLI de contentleader (necesita Node 18 o más reciente) crea el carrusel, espera y baja los PNG:
+El CLI de contentleader (necesita Node 24 o más reciente) crea el carrusel, espera y baja los PNG:
 
 ```bash
 npx contentleader carrusel --tema "5 errores al fijar precios en un negocio pequeño" --plataformas tiktok,instagram --descargar ./carrusel

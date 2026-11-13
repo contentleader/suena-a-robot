@@ -1,5 +1,5 @@
-// Recorre dist/ a mano: readdirSync({ recursive }) y los globs de node --test
-// cambian entre versiones de Node y el CLI se prueba en 18, 20, 22 y 24.
+// Recorre dist/ a mano en vez de depender de los globs de `node --test`: así
+// la lista de pruebas que corre es explícita y no cambia con la versión de Node.
 import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';

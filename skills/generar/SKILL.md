@@ -121,7 +121,7 @@ Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 <!-- cli:start -->
 ### Con el CLI, si puedes correr comandos
 
-El CLI de contentleader (necesita Node 18 o más reciente) crea el trabajo, espera y muestra el resultado:
+El CLI de contentleader (necesita Node 24 o más reciente) crea el trabajo, espera y muestra el resultado:
 
 ```bash
 npx contentleader generar --tema "Tres hábitos para llegar tranquilo al cierre fiscal" --canales instagram,linkedin --esperar --json
