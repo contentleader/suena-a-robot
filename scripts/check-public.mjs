@@ -43,21 +43,29 @@ export function checkText(path, text) {
   return findings;
 }
 
-// Devuelve [ruta, error?]: un archivo ilegible se reporta, no se salta.
+// Produce { file } por cada archivo a revisar y { unreadable } por cada ruta
+// (archivo o directorio) que no se pudo recorrer: se reporta, no se salta.
 async function* walk(dir) {
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    yield { unreadable: dir };
+    return;
+  }
+  for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) yield* walk(full);
     } else if (entry.isFile()) {
-      yield full;
+      yield { file: full };
     } else if (entry.isSymbolicLink()) {
       // Se siguen los symlinks a archivos; a directorios no, para no salir
       // del repo ni entrar en ciclos. Uno roto se reporta como ilegible.
       try {
-        if ((await stat(full)).isFile()) yield full;
+        if ((await stat(full)).isFile()) yield { file: full };
       } catch {
-        yield full;
+        yield { unreadable: full };
       }
     }
   }
@@ -65,21 +73,31 @@ async function* walk(dir) {
 
 // latin1 nunca truena y conserva los bytes ASCII, que es lo que casan los
 // patrones; así un byte inválido o un \0 suelto no esconde un secreto. Un
-// UTF-16 con BOM se decodifica de verdad (en latin1 llevaría un \0 entre
-// letras y ninguna regla casaría), y se revisan ambas lecturas.
+// UTF-16 con BOM se decodifica de verdad. La tercera vista quita los NUL: el
+// texto ASCII en UTF-16 o UTF-32 sin BOM vuelve a ser ASCII, y los números de
+// línea siguen saliendo de \n.
 function decodeAll(buf) {
   const views = [buf.toString('latin1')];
+  const even = (b) => b.subarray(0, b.length - (b.length % 2));
   if (buf[0] === 0xff && buf[1] === 0xfe) {
-    views.push(buf.subarray(2).toString('utf16le'));
+    views.push(even(buf.subarray(2)).toString('utf16le'));
   } else if (buf[0] === 0xfe && buf[1] === 0xff) {
-    views.push(Buffer.from(buf.subarray(2)).swap16().toString('utf16le'));
+    // swap16 truena con longitud impar, de ahí el recorte.
+    views.push(Buffer.from(even(buf.subarray(2))).swap16().toString('utf16le'));
   }
+  views.push(Buffer.from(buf.filter((byte) => byte !== 0)).toString('latin1'));
   return views;
 }
 
 export async function scanRepo(root) {
   const findings = [];
-  for await (const file of walk(root)) {
+  for await (const item of walk(root)) {
+    if (item.unreadable !== undefined) {
+      const rel = relative(root, item.unreadable).split(sep).join('/');
+      findings.push({ path: rel, line: 0, rule: 'unreadable' });
+      continue;
+    }
+    const file = item.file;
     const rel = relative(root, file).split(sep).join('/');
     if (SKIP_FILES.has(rel) || SKIP_EXT.some((e) => rel.toLowerCase().endsWith(e))) continue;
     let buf;

@@ -91,6 +91,54 @@ test('UTF-16 con BOM se decodifica y se revisa (no queda limpio)', async () => {
   assert.deepEqual(rules, ['be.txt:zztercero', 'le.txt:zztercero']);
 });
 
+test('UTF-16LE sin BOM con una palabra prohibida', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), Buffer.from('x zztercero y', 'utf16le'));
+  assert.deepEqual(await scanRepo(root), [{ path: 'a.md', line: 1, rule: 'zztercero' }]);
+});
+
+test('UTF-16BE sin BOM con una llave armada por partes', async () => {
+  const root = await tmp();
+  const key = 'cl_' + 'live_' + 'abcdefghijkl1234';
+  await writeFile(join(root, 'a.md'), Buffer.from('uno\n' + key, 'utf16le').swap16());
+  assert.deepEqual(await scanRepo(root), [{ path: 'a.md', line: 2, rule: 'real-looking-key' }]);
+});
+
+test('UTF-32LE sin BOM', async () => {
+  const root = await tmp();
+  const cps = [...'x zztercero'].map((c) => c.codePointAt(0));
+  const buf = Buffer.alloc(cps.length * 4);
+  cps.forEach((cp, i) => buf.writeUInt32LE(cp, i * 4));
+  await writeFile(join(root, 'a.md'), buf);
+  assert.deepEqual(await scanRepo(root), [{ path: 'a.md', line: 1, rule: 'zztercero' }]);
+});
+
+test('BOM con número impar de bytes no truena y se revisa', async () => {
+  const root = await tmp();
+  const body = Buffer.from('un zztercero', 'utf16le').swap16();
+  await writeFile(join(root, 'a.txt'), Buffer.concat([Buffer.from([0xfe, 0xff]), body, Buffer.from([0x00])]));
+  assert.deepEqual(await scanRepo(root), [{ path: 'a.txt', line: 1, rule: 'zztercero' }]);
+});
+
+test('un hallazgo visible en varias vistas no se duplica', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('zztercero', 'utf16le')]));
+  await writeFile(join(root, 'b.md'), 'zztercero\n');
+  assert.equal((await scanRepo(root)).length, 2);
+});
+
+test('un directorio que no se puede listar produce unreadable', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('root lee todo');
+  const root = await tmp();
+  await mkdir(join(root, 'cerrado'));
+  await chmod(join(root, 'cerrado'), 0o000);
+  try {
+    assert.deepEqual(await scanRepo(root), [{ path: 'cerrado', line: 0, rule: 'unreadable' }]);
+  } finally {
+    await chmod(join(root, 'cerrado'), 0o755);
+  }
+});
+
 test('un archivo ilegible produce unreadable en línea 0', async (t) => {
   if (process.getuid?.() === 0) return t.skip('root lee todo');
   const root = await tmp();
