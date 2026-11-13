@@ -1,0 +1,9 @@
+{
+  "name": "suena-a-robot-repo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-public.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs"
+  }
+}
