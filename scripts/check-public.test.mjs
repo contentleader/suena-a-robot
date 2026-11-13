@@ -340,3 +340,11 @@ test('el script y su prueba pasan las reglas públicas sin exclusiones', async (
   const findings = (await scanRepo(REPO_ROOT)).filter((f) => f.path.startsWith('scripts/check-public'));
   assert.deepEqual(findings, []);
 });
+
+test('modo script: sin archivo local pero con términos por la variable, no avisa (sí se revisaron)', async () => {
+  const root = await tmp();
+  await writeFile(join(root, 'a.md'), 'limpio\n');
+  const r = run([SCRIPT, root], { CHECK_PUBLIC_EXTRA: TERM });
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+});

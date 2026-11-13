@@ -156,7 +156,7 @@ function renderPieza(pieza: Record<string, unknown>, jobId: string): string[] {
   if (urls.length === 0) {
     // El servidor encola las imágenes después de marcar el trabajo listo.
     lines.push(
-      `Imágenes: todavía no hay. Si tu plan las incluye, aparecen unos minutos después: npx contentleader trabajo ${oneLine(jobId)}`,
+      `Imágenes: todavía no hay. Si tu plan las incluye, llegan después: vuelve a consultar con npx contentleader trabajo ${oneLine(jobId)}`,
     );
   } else {
     for (const u of urls) lines.push(`Imágenes: ${safeUrl(u)} (válida 1 hora)`);

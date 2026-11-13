@@ -190,7 +190,9 @@ function isMain() {
 if (isMain()) {
   const root = process.argv[2] ?? fileURLToPath(new URL('..', import.meta.url));
   const { terms, hasLocalFile } = await loadPrivateTerms(root);
-  if (!hasLocalFile) {
+  // El aviso solo es cierto si de verdad no hubo términos privados: con la
+  // variable de entorno sí se revisan, aunque falte el archivo local.
+  if (!hasLocalFile && terms.length === 0) {
     process.stderr.write(`Aviso: no hay ${LOCAL_FILE}; solo se revisaron las reglas públicas.\n`);
   }
   const findings = await scanRepo(root, { terms });

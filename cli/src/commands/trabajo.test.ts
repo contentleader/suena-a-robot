@@ -75,7 +75,7 @@ test('generar listo con imágenes vacías: dice que todavía no hay y cómo volv
   try {
     assert.equal(await s.run(JOB_ID), 0);
     assert.ok(
-      s.out().includes(`Imágenes: todavía no hay. Si tu plan las incluye, aparecen unos minutos después: npx contentleader trabajo ${JOB_ID}`),
+      s.out().includes(`Imágenes: todavía no hay. Si tu plan las incluye, llegan después: vuelve a consultar con npx contentleader trabajo ${JOB_ID}`),
     );
     assert.ok(!s.out().includes('Fuentes:'), 'una sección vacía no se imprime');
   } finally {
