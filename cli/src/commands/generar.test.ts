@@ -67,7 +67,10 @@ test('--canales se recorta, pasa a minúsculas y descarta vacíos; los repetidos
   }
 });
 
-test('generar --brand b1 --esperar: brand_id y esperar 60 con plazo de 90 s; nunca manda objetivo', async () => {
+const announce = (cmd = `npx contentleader trabajo ${JOB_ID}`) =>
+  `Trabajo ${JOB_ID} creado. Si esta espera se interrumpe, no pidas otro: ${cmd}\n`;
+
+test('generar --brand b1 --esperar: brand_id y esperar 0 con el plazo normal; nunca manda objetivo', async () => {
   const timeouts: number[] = [];
   const original = AbortSignal.timeout.bind(AbortSignal);
   const spy = mock.method(AbortSignal, 'timeout', (ms: number) => {
@@ -77,8 +80,8 @@ test('generar --brand b1 --esperar: brand_id y esperar 60 con plazo de 90 s; nun
   const s = await setup({ post: [() => jsonResponse(200, generarListo())] });
   try {
     assert.equal(await s.run('--tema', 'tema', '--canales', 'x', '--brand', 'b1', '--esperar'), 0);
-    assert.deepEqual(s.calls[0].body, { tema: 'tema', canales: ['x'], brand_id: 'b1', esperar: 60 });
-    assert.deepEqual(timeouts, [90_000]);
+    assert.deepEqual(s.calls[0].body, { tema: 'tema', canales: ['x'], brand_id: 'b1', esperar: 0 });
+    assert.deepEqual(timeouts, [30_000]);
   } finally {
     spy.mock.restore();
     await s.cleanup();
@@ -96,7 +99,8 @@ test('--esperar con 202 procesando y luego listo: muestra las piezas; sin TTY no
     assert.equal(s.calls.filter((c) => c.method === 'GET').length, 2);
     assert.ok(s.calls[1].url.endsWith(`/v1/trabajos/${JOB_ID}`));
     assert.match(s.out(), /── linkedin ──/);
-    assert.equal(s.err(), '');
+    assert.equal(s.err(), announce(), 'sin terminal solo sale el id, nada de progreso');
+    assert.deepEqual(s.calls[0].body, { tema: 'tema', canales: ['linkedin'], esperar: 0 });
   } finally {
     await s.cleanup();
   }
@@ -112,7 +116,7 @@ test('con TTY el progreso es una línea por sondeo en stderr', async () => {
   );
   try {
     assert.equal(await s.run('--tema', 'tema', '--canales', 'linkedin', '--esperar'), 0);
-    assert.equal(s.err(), '… procesando\n… listo\n');
+    assert.equal(s.err(), announce() + '… procesando\n… listo\n');
   } finally {
     await s.cleanup();
   }
@@ -138,7 +142,7 @@ test('--esperar --json: stdout es solo el JSON del trabajo final', async () => {
   try {
     assert.equal(await s.run('--tema', 'tema', '--canales', 'linkedin', '--esperar', '--json'), 0);
     assert.deepEqual(JSON.parse(s.out()), final);
-    assert.equal(s.err(), '');
+    assert.equal(s.err(), announce(), 'con --json el id también sale, por stderr');
   } finally {
     await s.cleanup();
   }
@@ -204,7 +208,7 @@ test('una respuesta del POST que no es un trabajo: error legible, sin sondear', 
   const s = await setup({ post: [() => jsonResponse(202, { hola: 1 })] });
   try {
     assert.equal(await s.run('--tema', 'tema', '--canales', 'x', '--esperar'), 1);
-    assert.match(s.err(), /no pudimos leer/);
+    assert.ok(s.err().includes('No sabemos si tu generación'));
     assert.equal(s.calls.length, 1);
   } finally {
     await s.cleanup();
@@ -216,6 +220,99 @@ test('el id y el estado del trabajo creado se sanean al imprimirse', async () =>
   try {
     assert.equal(await s.run('--tema', 'tema', '--canales', 'x'), 0);
     assert.ok(!/[\u001b‮]/.test(s.out()));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('el id sale en stderr antes del primer sondeo', async () => {
+  let errAtFirstGet: string | null = null;
+  let ref: { err: () => string } | undefined;
+  const s = await setup({
+    post: [() => jsonResponse(202, jobView('en_cola'))],
+    get: [
+      () => {
+        errAtFirstGet ??= ref!.err();
+        return jsonResponse(200, generarListo());
+      },
+    ],
+  });
+  ref = s;
+  try {
+    assert.equal(await s.run('--tema', 'tema', '--canales', 'linkedin', '--esperar'), 0);
+    assert.equal(errAtFirstGet, announce());
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('un 404 o una respuesta ilegible durante la espera conservan el id y cómo retomarlo', async () => {
+  for (const reply of [
+    () => jsonResponse(404, { error: { code: 'not_found', message: 'No encontramos ese trabajo.' } }),
+    () => jsonResponse(200, { hola: 1 }),
+  ]) {
+    const s = await setup({ post: [() => jsonResponse(202, jobView('en_cola'))], get: [reply] });
+    try {
+      assert.equal(await s.run('--tema', 'tema', '--canales', 'linkedin', '--esperar'), 1);
+      assert.ok(s.err().includes(`Trabajo ${JOB_ID} creado`));
+      assert.ok(s.err().includes(`npx contentleader trabajo ${JOB_ID}`));
+      assert.equal(s.posts().length, 1);
+    } finally {
+      await s.cleanup();
+    }
+  }
+});
+
+const AMBIGUOUS = 'No sabemos si tu generación se alcanzó a crear. Antes de repetir el comando, revisa en https://contentleader.ai si ya aparece: repetirlo puede gastar otra generación.';
+
+test('un POST que termina en timeout, error de red o 502 sin sobre: mensaje de fallo ambiguo y un solo POST', async () => {
+  const failures: Array<() => Response> = [
+    () => {
+      throw new DOMException('timeout', 'TimeoutError');
+    },
+    () => {
+      throw new TypeError('fetch failed');
+    },
+    () => new Response('<html>bad gateway</html>', { status: 502 }),
+    () => new Response('<html>caído</html>', { status: 503 }),
+  ];
+  for (const f of failures) {
+    for (const extra of [[], ['--esperar']]) {
+      const s = await setup({ post: [f] });
+      try {
+        assert.equal(await s.run('--tema', 'tema', '--canales', 'x', ...extra), 1);
+        assert.ok(s.err().includes(AMBIGUOUS), s.err());
+        assert.ok(!s.err().includes('intenta de nuevo'));
+        assert.equal(s.posts().length, 1);
+      } finally {
+        await s.cleanup();
+      }
+    }
+  }
+});
+
+test('un 500 con sobre de la API ("no se descontó") y un 400 se muestran como siempre', async () => {
+  const s = await setup({
+    post: [() => jsonResponse(500, { error: { code: 'internal', message: 'No pudimos poner tu generación en la cola. No se descontó de tu cuota; intenta de nuevo en un momento.' } })],
+  });
+  const t = await setup({ post: [() => jsonResponse(400, { error: { code: 'invalid_input', message: 'Manda "tema".' } })] });
+  try {
+    assert.equal(await s.run('--tema', 'tema', '--canales', 'x'), 1);
+    assert.ok(s.err().includes('No se descontó de tu cuota'));
+    assert.ok(!s.err().includes('No sabemos'));
+    assert.equal(await t.run('--tema', 'tema', '--canales', 'x'), 1);
+    assert.ok(t.err().includes('Manda "tema".'));
+  } finally {
+    await s.cleanup();
+    await t.cleanup();
+  }
+});
+
+test('un POST con 200 que no es un trabajo también cuenta como ambiguo', async () => {
+  const s = await setup({ post: [() => jsonResponse(200, { hola: 1 })] });
+  try {
+    assert.equal(await s.run('--tema', 'tema', '--canales', 'x', '--esperar'), 1);
+    assert.ok(s.err().includes(AMBIGUOUS));
   } finally {
     await s.cleanup();
   }

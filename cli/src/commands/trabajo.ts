@@ -1,10 +1,10 @@
 import { parseArgs } from '../args.js';
 import { resolve } from 'node:path';
 import { LOCAL_HOSTS } from '../api-client.js';
-import { CliError, UsageError } from '../errors.js';
-import { downloadCarousel, isCarouselView } from '../download.js';
+import { ApiError, CliError, UsageError } from '../errors.js';
+import { downloadCarousel, isCarouselView, quote } from '../download.js';
 import { commandSpec } from '../help.js';
-import { fetchJob, type JobView } from '../jobs.js';
+import { fetchJob, isFinal, JobWaitError, waitForJob, type JobView } from '../jobs.js';
 import type { Ctx } from '../main.js';
 import { oneLine, printJson, renderJob } from '../output.js';
 
@@ -32,6 +32,47 @@ export function reportCreated(ctx: Ctx, view: JobView, extra?: string): void {
   ctx.deps.stdout.write(
     `Trabajo creado: ${id} (${oneLine(view.estado)}).\nConsúltalo con: npx contentleader trabajo ${id}\n${extra ?? ''}`,
   );
+}
+
+/** El comando para retomar un trabajo; con `dir`, el que además baja el carrusel. */
+export function resumeCommand(id: string, dir?: string): string {
+  return `npx contentleader trabajo ${oneLine(id)}${dir === undefined ? '' : ` --descargar ${quote(dir)}`}`;
+}
+
+/**
+ * Espera un trabajo recién creado. Antes de esperar escribe el id en stderr
+ * (siempre, con o sin terminal y con o sin --json): la generación ya se
+ * gastó, y si el proceso muere en la espera —Ctrl-C, el tope de tiempo de un
+ * arnés— el id es lo único que evita pedir otra. Cualquier fallo de la espera
+ * sale con el id y el comando para retomar.
+ */
+export async function waitForCreated(ctx: Ctx, created: JobView, dir?: string): Promise<JobView> {
+  if (isFinal(created)) return created;
+  const { deps, client } = ctx;
+  const id = oneLine(created.trabajo_id);
+  const resume = resumeCommand(id, dir);
+  deps.stderr.write(`Trabajo ${id} creado. Si esta espera se interrumpe, no pidas otro: ${resume}\n`);
+  try {
+    return await waitForJob(client, created, {
+      deps,
+      // Un carrusel tarda minutos; un texto, segundos. Diez minutos cubren ambos.
+      timeoutMs: 600_000,
+      // El progreso solo ante una terminal: en un arnés sería ruido.
+      onTick: (v) => {
+        if (deps.stderrIsTTY) deps.stderr.write(`… ${oneLine(v.estado)}\n`);
+      },
+    });
+  } catch (e) {
+    if (e instanceof JobWaitError) {
+      // Un carrusel se retoma con el comando que además descarga.
+      if (dir !== undefined) throw new CliError(`${e.headline} Retómalo con: ${resume}`);
+      throw e;
+    }
+    if (e instanceof CliError || e instanceof ApiError) {
+      throw new CliError(`${e.message} El trabajo ${id} sigue su curso: retómalo con: ${resume}`);
+    }
+    throw e;
+  }
 }
 
 // Solo con una API local (desarrollo) las imágenes pueden venir por http de
@@ -84,7 +125,7 @@ export async function runTrabajo(ctx: Ctx): Promise<number> {
   }
   if (view.estado !== 'listo') {
     throw new CliError(
-      `El carrusel ${id} todavía no está listo (${oneLine(view.estado)}). Cuando termine, bájalo con: npx contentleader trabajo ${id} --descargar ${oneLine(dir)}`,
+      `El carrusel ${id} todavía no está listo (${oneLine(view.estado)}). Cuando termine, bájalo con: ${resumeCommand(id, dir)}`,
     );
   }
   return downloadAndReport(ctx, view, dir);

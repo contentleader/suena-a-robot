@@ -23,6 +23,11 @@ test('un secreto con caracteres especiales de expresión regular se sustituye li
   assert.equal(redact('x aXbbbcd(e)[f]12 y'), 'x aXbbbcd(e)[f]12 y');
 });
 
+test('un secreto que es solo espacios se ignora', () => {
+  registerSecret('          ');
+  assert.equal(redact('a          b'), 'a          b');
+});
+
 test('clearSecrets vacía el registro', () => {
   registerSecret('k3Jx9sQ2mVb7LwT0');
   clearSecrets();

@@ -521,3 +521,17 @@ test('un error inesperado con CONTENTLEADER_DEBUG=1 no deja ver la key ni el có
     await s.cleanup();
   }
 });
+
+test('login sanea con el mismo filtro que el resto: marcas de dirección fuera de la url, el código y el workspace', async () => {
+  const s = await setup({
+    code: jsonResponse(200, codeBody({ url: `${URL_OPEN}\u202E`, codigo_usuario: 'BC\u200BDF-4567' })),
+    tokens: [approved({ workspace: { id: 'w-1', nombre: 'Mi\u202E marca' } })],
+  });
+  try {
+    assert.equal(await s.run(), 0);
+    assert.ok(!/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(s.out()));
+    assert.ok(s.out().includes('BCDF-4567'));
+  } finally {
+    await s.cleanup();
+  }
+});

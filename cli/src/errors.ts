@@ -33,11 +33,14 @@ export class ApiError extends Error {
   // Si la petición llevaba key: un 401 con key puede ser una key revocada o un
   // permiso que falta, y el consejo para la persona es distinto.
   keySent: boolean;
+  // Si la respuesta traía el sobre de error de la API. Sin él (un 502 del
+  // proxy, HTML) no sabemos si la petición llegó a procesarse.
+  hadEnvelope: boolean;
 
   constructor(
     code: string,
     message: string,
-    init: { status?: number; signupUrl?: string; retryAfterSeconds?: number; keySent?: boolean } = {},
+    init: { status?: number; signupUrl?: string; retryAfterSeconds?: number; keySent?: boolean; hadEnvelope?: boolean } = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -46,6 +49,7 @@ export class ApiError extends Error {
     this.signupUrl = init.signupUrl;
     this.retryAfterSeconds = init.retryAfterSeconds;
     this.keySent = init.keySent ?? false;
+    this.hadEnvelope = init.hadEnvelope ?? false;
   }
 }
 
@@ -56,7 +60,7 @@ const secrets = new Set<string>();
 const MIN_SECRET_LENGTH = 8;
 
 export function registerSecret(value: string): void {
-  if (value.length >= MIN_SECRET_LENGTH) secrets.add(value);
+  if (value.length >= MIN_SECRET_LENGTH && value.trim() !== '') secrets.add(value);
 }
 
 /** Solo para pruebas: el registro es del proceso y no debe pasar de una a otra. */

@@ -125,6 +125,7 @@ export function createApiClient(opts: {
           signupUrl: typeof envelope.signup_url === 'string' ? envelope.signup_url : undefined,
           retryAfterSeconds,
           keySent,
+          hadEnvelope: true,
         });
       }
       throw new ApiError('internal', `La API respondió HTTP ${res.status}.`, { status: res.status, keySent });

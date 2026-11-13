@@ -61,6 +61,7 @@ test('trabajo con generar listo: canal, texto, tics, imagen y fuentes; salida 0'
     assert.match(s.out(), /Tics restantes: 0/);
     assert.match(s.out(), /Imágenes: https:\/\/img\.example\.test\/sign\/pieza\.png\?token=abc \(válida 1 hora\)/);
     assert.match(s.out(), /Fuentes:\n- El 31 de marzo vence la declaración anual\. \(https:\/\/www\.sat\.gob\.mx\/ejemplo\)/);
+    assert.ok(s.out().endsWith(`Trabajo ${JOB_ID}\n`), 'cierra con el id: los enlaces duran 1 hora');
   } finally {
     await s.cleanup();
   }
@@ -277,6 +278,31 @@ test('trabajo --descargar: si la bajada falla, el error dice cómo repetirla sin
     assert.equal(await s.run(JOB_ID, '--descargar', dir), 1);
     assert.ok(s.err().includes('no gastaste otra generación'));
     assert.ok(s.err().includes(`npx contentleader trabajo ${JOB_ID} --descargar ${dir}`));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('carrusel listo: cierra con el id, y del zip solo salen las plataformas conocidas', async () => {
+  const zip = { tiktok: 'https://img-a.example.test/z/a.zip', '../evil': 'https://evil.example.test/x.zip', instagram: 'https://img-b.example.test/z/b.zip' };
+  const s = await setup([() => jsonResponse(200, carruselListo({ zip }))]);
+  try {
+    assert.equal(await s.run(JOB_ID), 0);
+    assert.ok(s.out().endsWith(`Trabajo ${JOB_ID}\n`));
+    assert.match(s.out(), /Zip tiktok: /);
+    assert.match(s.out(), /Zip instagram: /);
+    assert.ok(!s.out().includes('evil'));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('trabajo --descargar: el comando para retomar cita la carpeta con espacios', async () => {
+  const s = await setup([() => jsonResponse(200, jobView('procesando', {}, 'carrusel'))]);
+  const dir = join(s.root, 'mi carpeta');
+  try {
+    assert.equal(await s.run(JOB_ID, '--descargar', dir), 1);
+    assert.ok(s.err().includes(`--descargar "${dir}"`), s.err());
   } finally {
     await s.cleanup();
   }

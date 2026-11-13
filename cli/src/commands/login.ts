@@ -9,6 +9,7 @@
 import { credentialsPath, saveCredentials } from '../credentials.js';
 import { ApiError, CliError, NetworkError, redact, registerSecret } from '../errors.js';
 import type { Ctx } from '../main.js';
+import { oneLine } from '../output.js';
 
 type CodeResponse = {
   codigo_usuario: string;
@@ -27,14 +28,9 @@ const MAX_TRANSIENT_FAILURES = 3;
 const EXPIRY_GRACE_SECONDS = 5;
 const DEFAULT_INTERVAL_SECONDS = 5;
 
-// Texto que viene del servidor y se imprime en una terminal: sin caracteres
-// de control, para que no pueda mover el cursor ni pintar secuencias de escape.
-function stripControl(text: string): string {
-  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
-}
-
+// El mismo saneado que el resto de la salida (controles, dirección y ancho cero).
 function clean(text: string): string {
-  return redact(stripControl(text));
+  return redact(oneLine(text));
 }
 
 // Un intervalo absurdo (0, negativo, enorme) no debe volver el sondeo un
@@ -203,7 +199,7 @@ async function finish(ctx: Ctx, body: Record<string, unknown>): Promise<number> 
   // `redact`. Solo se imprime si cabe en esa medida y de verdad es el inicio
   // de la key; si no, algo del servidor vino mal y no se arriesga nada.
   const showPrefix = prefijo !== null && prefijo.length <= 12 && apiKey.startsWith(prefijo);
-  const keyPart = showPrefix ? `La key (${stripControl(prefijo)}…)` : 'La key';
+  const keyPart = showPrefix ? `La key (${oneLine(prefijo)}…)` : 'La key';
   const where = `quedó guardada en ${credentialsPath(deps)}.`;
   const line = workspace
     ? `Listo. Conectado a ${clean(workspace.nombre)}. ${keyPart} ${where}`

@@ -14,12 +14,15 @@
 // la persona sin forma de recuperarlo, así que cada error dice cómo bajarlo de
 // nuevo con `trabajo <id> --descargar`, sin pedir otro. Las URLs firmadas son
 // de otro host que la API: se piden sin ninguna cabecera, y nunca con la key.
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { lstat, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { LOCAL_HOSTS } from './api-client.js';
 import type { Deps } from './deps.js';
 import { CliError } from './errors.js';
 import type { JobView } from './jobs.js';
-import { oneLine } from './output.js';
+import { block, oneLine } from './output.js';
+import { PLATFORMS, type Platform } from './platforms.js';
 
 export type CarouselView = JobView & {
   laminas: { n: number; rol: string; texto: string; imagenes: Partial<Record<'tiktok' | 'instagram', string>> }[];
@@ -27,14 +30,11 @@ export type CarouselView = JobView & {
   hashtags: string[];
 };
 
-// Lista fija: son las únicas llaves de `imagenes` que se leen.
-const PLATFORMS = ['tiktok', 'instagram'] as const;
-type Platform = (typeof PLATFORMS)[number];
-
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+// El servicio entrega de 3 a 10 láminas; más de esto es una respuesta rara.
+const MAX_LAMINAS = 30;
 
 export function isCarouselView(view: JobView): view is CarouselView {
   return view.tipo === 'carrusel' && view.estado === 'listo' && Array.isArray(view.laminas);
@@ -55,7 +55,7 @@ function numbering(laminas: Record<string, unknown>[]): number[] {
   return valid ? (ns as number[]) : laminas.map((_, i) => i + 1);
 }
 
-function quote(path: string): string {
+export function quote(path: string): string {
   const clean = oneLine(path);
   return /^[\w@%+=:,./\\-]+$/.test(clean) ? clean : `"${clean.replace(/(["\\$`])/g, '\\$1')}"`;
 }
@@ -75,6 +75,12 @@ export async function downloadCarousel(
         (saved > 0 ? `Lo que ya se bajó quedó en ${oneLine(root)}. ` : '') +
         retry,
     );
+
+  if (Array.isArray(view.laminas) && view.laminas.length > MAX_LAMINAS) {
+    throw new CliError(
+      `El carrusel (trabajo ${id}) trae ${view.laminas.length} láminas, más de las ${MAX_LAMINAS} que bajamos; no descargamos nada. Consúltalo con: npx contentleader trabajo ${id}`,
+    );
+  }
 
   // 1. Qué se va a bajar, solo con llaves de la lista fija.
   const laminas = (Array.isArray(view.laminas) ? view.laminas : []).filter(isObject);
@@ -119,18 +125,33 @@ export async function downloadCarousel(
     }
     if (url.username || url.password) return false;
     if (url.protocol === 'https:') return true;
-    return opts.allowLoopbackHttp === true && url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+    return opts.allowLoopbackHttp === true && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
   };
   for (const item of items) if (!allowed(item.url)) throw fail(item.file, 0);
+
+  // Una carpeta de plataforma que ya existe como enlace simbólico (o como
+  // archivo) desviaría las escrituras fuera de la carpeta elegida: se
+  // rechaza antes de escribir nada.
+  for (const platform of present) {
+    let info;
+    try {
+      info = await lstat(join(root, platform));
+    } catch {
+      continue; // no existe: se creará
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) throw fail(`${platform}/`, 0);
+  }
 
   // 3. Carpeta y caption. El caption va primero: no depende de la red y es lo
   // único que la persona no puede recuperar de las imágenes.
   const files: string[] = [];
-  const caption = typeof view.caption === 'string' ? view.caption : '';
-  const hashtags = (Array.isArray(view.hashtags) ? view.hashtags : []).map(String).join(' ');
+  // El archivo lo abrirá una persona (y quizá lo pegue en una terminal): sin
+  // controles ni marcas de dirección, pero con los saltos de línea del caption.
+  const caption = typeof view.caption === 'string' ? block(view.caption) : '';
+  const hashtags = (Array.isArray(view.hashtags) ? view.hashtags : []).map(oneLine).filter((h) => h !== '').join(' ');
   try {
     await mkdir(root, { recursive: true });
-    await writeFile(join(root, 'caption.txt'), hashtags ? `${caption}\n\n${hashtags}\n` : `${caption}\n`);
+    await writeAtomic(join(root, 'caption.txt'), Buffer.from(hashtags ? `${caption}\n\n${hashtags}\n` : `${caption}\n`));
   } catch {
     throw fail('caption.txt', 0);
   }
@@ -139,7 +160,8 @@ export async function downloadCarousel(
   // 4. Una a la vez: son pocos archivos, y en paralelo un fallo dejaría varias
   // descargas vivas sin dueño.
   for (const item of items) {
-    const saved = files.length - 1;
+    // El caption ya escrito cuenta: el mensaje debe decir dónde quedó.
+    const saved = files.length;
     let bytes: Buffer;
     try {
       // Sin cabeceras: es otro host que la API y la key no debe salir hacia allá.
@@ -154,13 +176,27 @@ export async function downloadCarousel(
     if (bytes.length < PNG_SIGNATURE.length || !PNG_SIGNATURE.every((b, i) => bytes[i] === b)) throw fail(item.file, saved);
     try {
       await mkdir(join(root, item.platform), { recursive: true });
-      await writeFile(join(root, item.file), bytes);
+      await writeAtomic(join(root, item.file), bytes);
     } catch {
       throw fail(item.file, saved);
     }
     files.push(item.file);
   }
   return { files, missing };
+}
+
+// Se escribe a un temporal en la misma carpeta y se pone con rename: rename
+// reemplaza un enlace simbólico en el destino en vez de seguirlo, y un corte a
+// media escritura nunca deja un archivo a medias con el nombre final.
+async function writeAtomic(path: string, data: Buffer): Promise<void> {
+  const tmp = join(dirname(path), `.${randomBytes(6).toString('hex')}.tmp`);
+  try {
+    await writeFile(tmp, data, { flag: 'wx' });
+    await rename(tmp, path);
+  } catch (e) {
+    await unlink(tmp).catch(() => undefined);
+    throw e;
+  }
 }
 
 // Se lee por trozos para cortar apenas se pasa el tope, en vez de traer a

@@ -53,6 +53,51 @@ function howToContinue(id: string): string {
   return `npx contentleader trabajo ${oneLine(id)}`;
 }
 
+/**
+ * La espera terminó sin resultado pero el trabajo sigue en el servidor. Guarda
+ * el inicio del mensaje por separado para que quien la atrape arme su propio
+ * comando para retomar (por ejemplo con --descargar) sin repetir el texto.
+ */
+export class JobWaitError extends CliError {
+  headline: string;
+  jobId: string;
+  constructor(headline: string, jobId: string) {
+    super(`${headline} Consúltalo con: ${howToContinue(jobId)}`);
+    this.name = 'JobWaitError';
+    this.headline = headline;
+    this.jobId = jobId;
+  }
+}
+
+const KINDS = { generar: 'generación', carrusel: 'carrusel' } as const;
+
+/**
+ * Crea un trabajo. Cada POST gasta una generación y nunca se reintenta. Un
+ * fallo sin sobre de la API (red, plazo, 5xx del proxy, respuesta ilegible)
+ * deja una duda: el trabajo pudo crearse y cobrarse sin que llegara el id, y
+ * "intenta de nuevo" empujaría a pagar dos veces.
+ * Siempre con `esperar: 0`: la respuesta llega al instante con el id, y la
+ * espera la hace el cliente donde puede mostrarlo antes.
+ */
+export async function createJob(client: ApiClient, kind: keyof typeof KINDS, body: Record<string, unknown>): Promise<JobView> {
+  const ambiguous = () =>
+    new CliError(
+      `No sabemos si tu ${KINDS[kind]} se alcanzó a crear. Antes de repetir el comando, revisa en https://contentleader.ai si ya aparece: repetirlo puede gastar otra generación.`,
+    );
+  let raw: unknown;
+  try {
+    raw = await client.request<unknown>('POST', `/${kind}`, { body: { ...body, esperar: 0 } });
+  } catch (e) {
+    if (e instanceof NetworkError || (e instanceof ApiError && e.status >= 500 && !e.hadEnvelope)) throw ambiguous();
+    throw e;
+  }
+  try {
+    return asJobView(raw);
+  } catch {
+    throw ambiguous();
+  }
+}
+
 export async function waitForJob(
   client: ApiClient,
   first: JobView,
@@ -75,9 +120,7 @@ export async function waitForJob(
   while (!isFinal(view)) {
     const remaining = deadline - deps.now();
     if (remaining <= 0) {
-      throw new CliError(
-        `El trabajo ${oneLine(id)} sigue en proceso y dejamos de esperar. Sigue su curso en el servidor: consúltalo con ${howToContinue(id)}`,
-      );
+      throw new JobWaitError(`El trabajo ${oneLine(id)} sigue en proceso y dejamos de esperar; sigue su curso en el servidor.`, id);
     }
     // Nunca se duerme más allá del tope: el último sondeo cae justo en él.
     await deps.sleep(Math.min(interval, remaining));
@@ -92,7 +135,7 @@ export async function waitForJob(
       failures += 1;
       if (failures > MAX_TRANSIENT_FAILURES) {
         const why = e instanceof Error ? e.message : '';
-        throw new CliError(`${why} El trabajo ${oneLine(id)} no se perdió: consúltalo con ${howToContinue(id)}`.trim());
+        throw new JobWaitError(`${why} El trabajo ${oneLine(id)} no se perdió.`.trim(), id);
       }
       continue;
     }

@@ -1,6 +1,6 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { downloadCarousel, isCarouselView, type CarouselView } from './download.js';
@@ -417,4 +417,105 @@ test('isCarouselView: solo un carrusel listo con láminas', () => {
   assert.equal(isCarouselView(jobView('listo', { piezas: [] }, 'generar') as never), false);
   assert.equal(isCarouselView(jobView('listo', { laminas: 'x' }, 'carrusel') as never), false);
   assert.equal(isCarouselView(jobView('fallido', { laminas: [] }, 'carrusel') as never), false);
+});
+
+const posixOnly = { skip: process.platform === 'win32' };
+
+test('una carpeta de plataforma que es un enlace simbólico: error y no se escribe nada', posixOnly, async () => {
+  const sb = await sandbox();
+  try {
+    const elsewhere = join(sb.root, 'otra');
+    await mkdir(elsewhere);
+    await mkdir(sb.dir);
+    await symlink(elsewhere, join(sb.dir, 'tiktok'));
+    const { fetch, imageCalls } = withImages(ok as typeof globalThis.fetch);
+    await assert.rejects(downloadCarousel(view(), sb.dir, { fetch }), (e: unknown) => e instanceof CliError && e.message.includes('no gastaste otra generación'));
+    assert.deepEqual(await readdir(elsewhere), []);
+    assert.equal(imageCalls.length, 0);
+    assert.equal(await exists(join(sb.dir, 'caption.txt')), false);
+  } finally {
+    await sb.cleanup();
+  }
+});
+
+test('una "carpeta" de plataforma que es un archivo también se rechaza', async () => {
+  const sb = await sandbox();
+  try {
+    await mkdir(sb.dir);
+    await writeFile(join(sb.dir, 'instagram'), 'archivo');
+    const { fetch } = withImages(ok as typeof globalThis.fetch);
+    await assert.rejects(downloadCarousel(view(), sb.dir, { fetch }), CliError);
+  } finally {
+    await sb.cleanup();
+  }
+});
+
+test('caption.txt y un PNG que son enlaces simbólicos se reemplazan, no se siguen', posixOnly, async () => {
+  const sb = await sandbox();
+  try {
+    const victim = join(sb.root, 'victima.txt');
+    const victimPng = join(sb.root, 'victima.png');
+    await writeFile(victim, 'intacto');
+    await writeFile(victimPng, 'intacto');
+    await mkdir(join(sb.dir, 'tiktok'), { recursive: true });
+    await symlink(victim, join(sb.dir, 'caption.txt'));
+    await symlink(victimPng, join(sb.dir, 'tiktok', 'lamina-01.png'));
+    const { fetch } = withImages(ok as typeof globalThis.fetch);
+    await downloadCarousel(view(), sb.dir, { fetch });
+    assert.equal(await readFile(victim, 'utf8'), 'intacto');
+    assert.equal(await readFile(victimPng, 'utf8'), 'intacto');
+    assert.equal((await lstat(join(sb.dir, 'caption.txt'))).isSymbolicLink(), false);
+    assert.equal((await lstat(join(sb.dir, 'tiktok', 'lamina-01.png'))).isSymbolicLink(), false);
+    assert.deepEqual(dims(await readFile(join(sb.dir, 'tiktok', 'lamina-01.png'))), [1080, 1920]);
+    assert.ok((await readdir(sb.dir)).every((f) => !f.endsWith('.tmp')), 'no quedan temporales');
+    assert.ok((await readdir(join(sb.dir, 'tiktok'))).every((f) => !f.endsWith('.tmp')));
+  } finally {
+    await sb.cleanup();
+  }
+});
+
+test('más de 30 láminas: error con el id y nada se baja', async () => {
+  const sb = await sandbox();
+  try {
+    const laminas = Array.from({ length: 31 }, (_, i) => ({ n: i + 1, rol: 'r', texto: 't', imagenes: { instagram: `https://img-b.example.test/${i}-ig.png` } }));
+    const { fetch, imageCalls } = withImages(ok as typeof globalThis.fetch);
+    await assert.rejects(downloadCarousel(view({ laminas }), sb.dir, { fetch }), (e: unknown) => e instanceof CliError && e.message.includes(JOB_ID));
+    assert.equal(imageCalls.length, 0);
+    assert.equal(await exists(sb.dir), false);
+  } finally {
+    await sb.cleanup();
+  }
+});
+
+test('treinta láminas sí se aceptan', async () => {
+  const sb = await sandbox();
+  try {
+    const laminas = Array.from({ length: 30 }, (_, i) => ({ n: i + 1, rol: 'r', texto: 't', imagenes: { instagram: `https://img-b.example.test/${i}-ig.png` } }));
+    const { fetch } = withImages(ok as typeof globalThis.fetch);
+    assert.equal((await downloadCarousel(view({ laminas }), sb.dir, { fetch })).files.length, 31);
+  } finally {
+    await sb.cleanup();
+  }
+});
+
+test('si falla la primera imagen, el mensaje dice dónde quedó el caption ya guardado', async () => {
+  const sb = await sandbox();
+  try {
+    const { fetch } = withImages(ok as typeof globalThis.fetch, { image: () => new Response('x', { status: 500 }) });
+    await assert.rejects(downloadCarousel(view(), sb.dir, { fetch }), (e: unknown) => e instanceof CliError && e.message.includes(`quedó en ${sb.dir}`));
+    assert.equal(await exists(join(sb.dir, 'caption.txt')), true);
+  } finally {
+    await sb.cleanup();
+  }
+});
+
+test('caption.txt: sin controles, de dirección ni ancho cero; conserva los saltos de línea', async () => {
+  const sb = await sandbox();
+  try {
+    const { fetch } = withImages(ok as typeof globalThis.fetch);
+    await downloadCarousel(view({ caption: 'Hola\u001b[31m\u202E mundo\nsegunda\u200B línea', hashtags: ['#a\u202E', '#b\n#c'] }), sb.dir, { fetch });
+    assert.equal(await readFile(join(sb.dir, 'caption.txt'), 'utf8'), 'Hola[31m mundo\nsegunda línea\n\n#a #b #c\n');
+  } finally {
+    await sb.cleanup();
+  }
 });

@@ -1,15 +1,9 @@
 import { parseArgs } from '../args.js';
 import { UsageError } from '../errors.js';
 import { commandSpec } from '../help.js';
-import { asJobView, isFinal, waitForJob } from '../jobs.js';
+import { createJob } from '../jobs.js';
 import type { Ctx } from '../main.js';
-import { oneLine } from '../output.js';
-import { reportCreated, reportJob } from './trabajo.js';
-
-// El servidor espera a lo más 50 s aunque se pida 60; el plazo de la petición
-// deja margen sobre eso para que no la corte un instante antes de contestar.
-const WAIT_SECONDS = 60;
-const WAIT_REQUEST_TIMEOUT_MS = 90_000;
+import { reportCreated, reportJob, waitForCreated } from './trabajo.js';
 
 // Se parte, recorta y pasa a minúsculas, como lo hace el servidor; cuáles
 // canales existen y si hay repetidos lo decide él, para no duplicar su lista.
@@ -21,7 +15,7 @@ export function splitList(raw: string): string[] {
 }
 
 export async function runGenerar(ctx: Ctx): Promise<number> {
-  const { deps, client } = ctx;
+  const { client } = ctx;
   const args = parseArgs(ctx.argv, commandSpec('generar').flags);
   if (args.positionals.length > 0) {
     throw new UsageError('generar no recibe argumentos sueltos: usa --tema y --canales. Si el tema lleva espacios, ponlo entre comillas.');
@@ -34,32 +28,16 @@ export async function runGenerar(ctx: Ctx): Promise<number> {
   if (brand !== undefined && brand.trim() === '') throw new UsageError('--brand necesita el id de una marca (mira `marcas`).');
 
   const esperar = args.booleans.esperar === true;
-  // `objetivo` no se manda: el servidor usa awareness.
-  const body: Record<string, unknown> = { tema, canales, esperar: esperar ? WAIT_SECONDS : 0 };
+  // `objetivo` no se manda: el servidor usa awareness. createJob fija
+  // `esperar: 0`: la espera la hace este cliente, mostrando el id antes.
+  const body: Record<string, unknown> = { tema, canales };
   if (brand !== undefined) body.brand_id = brand.trim();
 
   // Esta petición gasta una generación: el cliente no la reintenta nunca.
-  const created = asJobView(
-    await client.request<unknown>('POST', '/generar', {
-      body,
-      ...(esperar ? { timeoutMs: WAIT_REQUEST_TIMEOUT_MS } : {}),
-    }),
-  );
-
+  const created = await createJob(client, 'generar', body);
   if (!esperar) {
     reportCreated(ctx, created);
     return 0;
   }
-
-  const final = isFinal(created)
-    ? created
-    : await waitForJob(client, created, {
-        deps,
-        // El progreso va a stderr y solo ante una terminal: en un arnés o con
-        // la salida redirigida sería ruido.
-        onTick: (v) => {
-          if (deps.stderrIsTTY) deps.stderr.write(`… ${oneLine(v.estado)}\n`);
-        },
-      });
-  return reportJob(ctx, final);
+  return reportJob(ctx, await waitForCreated(ctx, created));
 }

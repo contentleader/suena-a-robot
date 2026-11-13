@@ -47,6 +47,8 @@ async function setup(
 }
 
 const created = () => jsonResponse(202, jobView('en_cola', {}, 'carrusel'));
+const announce = (dir: string) =>
+  `Trabajo ${JOB_ID} creado. Si esta espera se interrumpe, no pidas otro: npx contentleader trabajo ${JOB_ID} --descargar ${dir}\n`;
 
 test('carrusel sin --tema o con valores vacíos: salida 2, sin petición', async () => {
   const s = await setup({ post: [created] });
@@ -90,14 +92,14 @@ test('el cuerpo es estricto: solo tema, esperar, plataformas y brand_id; platafo
   }
 });
 
-test('--descargar: esperar 60, espera, descarga y lista los archivos con su carpeta', async () => {
+test('--descargar: el POST lleva esperar 0, una sola vez; espera, descarga y lista los archivos con su carpeta', async () => {
   const s = await setup({
     post: [() => jsonResponse(202, jobView('procesando', {}, 'carrusel'))],
     get: [() => jsonResponse(200, jobView('procesando', {}, 'carrusel')), () => jsonResponse(200, carruselListo())],
   });
   try {
     assert.equal(await s.run('--tema', 'x', '--plataformas', 'instagram', '--brand', 'b1', '--descargar', s.out_dir), 0);
-    assert.deepEqual(s.calls[0].body, { tema: 'x', plataformas: ['instagram'], brand_id: 'b1', esperar: 60 });
+    assert.deepEqual(s.calls[0].body, { tema: 'x', plataformas: ['instagram'], brand_id: 'b1', esperar: 0 });
     assert.equal(s.posts().length, 1);
     assert.equal(s.calls.filter((c) => c.method === 'GET').length, 2);
     assert.deepEqual((await readdir(s.out_dir)).sort(), ['caption.txt', 'instagram', 'tiktok']);
@@ -105,7 +107,7 @@ test('--descargar: esperar 60, espera, descarga y lista los archivos con su carp
     assert.ok(s.out().includes(s.out_dir), 'la carpeta aparece en la salida');
     assert.match(s.out(), /instagram\/lamina-01\.png/);
     assert.match(s.out(), /caption\.txt/);
-    assert.equal(s.err(), '');
+    assert.equal(s.err(), announce(s.out_dir), 'el id sale por stderr aun sin terminal');
   } finally {
     await s.cleanup();
   }
@@ -282,8 +284,100 @@ test('con TTY y --descargar, el progreso de la espera va a stderr', async () => 
   );
   try {
     assert.equal(await s.run('--tema', 'x', '--descargar', s.out_dir), 0);
-    assert.equal(s.err(), '… procesando\n… listo\n');
+    assert.equal(s.err(), announce(s.out_dir) + '… procesando\n… listo\n');
     assert.ok((await readFile(join(s.out_dir, 'caption.txt'), 'utf8')).includes('#a #b'));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('el id sale en stderr antes del primer sondeo, y con --json stdout sigue siendo solo JSON', async () => {
+  let errAtFirstGet: string | null = null;
+  let ref: { err: () => string } | undefined;
+  const final = carruselListo();
+  const s = await setup({
+    post: [created],
+    get: [
+      () => {
+        errAtFirstGet ??= ref!.err();
+        return jsonResponse(200, final);
+      },
+    ],
+  });
+  ref = s;
+  try {
+    assert.equal(await s.run('--tema', 'x', '--descargar', s.out_dir, '--json'), 0);
+    assert.equal(errAtFirstGet, announce(s.out_dir));
+    assert.deepEqual(JSON.parse(s.out()), final);
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('la carpeta con espacios va entre comillas en el id y en el mensaje de espera agotada, con punto final correcto', async () => {
+  const s = await setup({ post: [created], get: [() => jsonResponse(200, jobView('procesando', {}, 'carrusel'))] });
+  const dir = join(s.root, 'mi carpeta');
+  try {
+    assert.equal(await s.run('--tema', 'x', '--descargar', dir), 1);
+    const cmd = `npx contentleader trabajo ${JOB_ID} --descargar "${dir}"`;
+    assert.ok(s.err().startsWith(announce(`"${dir}"`)));
+    assert.ok(s.err().includes(`dejamos de esperar; sigue su curso en el servidor. Retómalo con: ${cmd}`), s.err());
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('un 404 o una respuesta ilegible durante la espera conservan el id y el comando con --descargar', async () => {
+  for (const reply of [
+    () => jsonResponse(404, { error: { code: 'not_found', message: 'No encontramos ese trabajo.' } }),
+    () => jsonResponse(200, { hola: 1 }),
+  ]) {
+    const s = await setup({ post: [created], get: [reply] });
+    try {
+      assert.equal(await s.run('--tema', 'x', '--descargar', s.out_dir), 1);
+      assert.ok(s.err().includes(`npx contentleader trabajo ${JOB_ID} --descargar ${s.out_dir}`));
+      assert.equal(s.posts().length, 1);
+    } finally {
+      await s.cleanup();
+    }
+  }
+});
+
+const AMBIGUOUS = 'No sabemos si tu carrusel se alcanzó a crear. Antes de repetir el comando, revisa en https://contentleader.ai si ya aparece: repetirlo puede gastar otra generación.';
+
+test('un POST que termina en timeout, error de red o 502 sin sobre: mensaje ambiguo, un solo POST, nada descargado', async () => {
+  const failures: Array<() => Response> = [
+    () => {
+      throw new DOMException('timeout', 'TimeoutError');
+    },
+    () => {
+      throw new TypeError('fetch failed');
+    },
+    () => new Response('<html>bad gateway</html>', { status: 502 }),
+  ];
+  for (const f of failures) {
+    for (const withDownload of [false, true]) {
+      const s = await setup({ post: [f] });
+      try {
+        assert.equal(await s.run('--tema', 'x', ...(withDownload ? ['--descargar', s.out_dir] : [])), 1);
+        assert.ok(s.err().includes(AMBIGUOUS), s.err());
+        assert.equal(s.posts().length, 1);
+        assert.equal(await exists(s.out_dir), false);
+      } finally {
+        await s.cleanup();
+      }
+    }
+  }
+});
+
+test('un 500 con sobre se muestra como siempre', async () => {
+  const s = await setup({
+    post: [() => jsonResponse(500, { error: { code: 'internal', message: 'No pudimos poner tu carrusel en la cola. No se descontó de tu cuota; intenta de nuevo en un momento.' } })],
+  });
+  try {
+    assert.equal(await s.run('--tema', 'x'), 1);
+    assert.ok(s.err().includes('No se descontó de tu cuota'));
+    assert.ok(!s.err().includes('No sabemos'));
   } finally {
     await s.cleanup();
   }

@@ -1,5 +1,6 @@
 import type { Deps } from './deps.js';
 import type { JobView } from './jobs.js';
+import { PLATFORMS } from './platforms.js';
 
 // Con --json, stdout es SOLO esto: un arnés de agente lo pasa a JSON.parse, y
 // cualquier línea de apoyo (aviso, progreso) lo rompería.
@@ -201,10 +202,9 @@ export function renderJob(view: JobView): string {
     if (avisos.length > 0) lines.push('', 'Avisos:', ...avisos);
     const fuentes = renderFuentes(view.fuentes);
     if (fuentes.length > 0) lines.push('', ...fuentes);
-    const zip =
-      view.zip && typeof view.zip === 'object'
-        ? Object.entries(view.zip as Record<string, unknown>).filter(([, u]) => typeof u === 'string' && u !== '')
-        : [];
+    // Solo las plataformas conocidas: una llave que invente el servidor no se imprime.
+    const zipObj = view.zip && typeof view.zip === 'object' ? (view.zip as Record<string, unknown>) : {};
+    const zip = PLATFORMS.map((p) => [p, zipObj[p]] as const).filter(([, u]) => typeof u === 'string' && u !== '');
     if (zip.length > 0) {
       lines.push('', ...zip.map(([plataforma, u]) => `Zip ${oneLine(plataforma)}: ${safeUrl(u)}`), '(enlaces válidos 1 hora)');
     }
@@ -215,5 +215,7 @@ export function renderJob(view: JobView): string {
       JSON.stringify(view, null, 2).replace(CONTROL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n'
     );
   }
+  // Los enlaces duran 1 hora; el id es lo que permite pedirlos de nuevo.
+  lines.push('', `Trabajo ${id}`);
   return lines.join('\n') + '\n';
 }
