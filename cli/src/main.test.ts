@@ -5,7 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { saveCredentials } from './credentials.js';
-import { main, type Ctx } from './main.js';
+import { defaultHandlers, main, type Ctx } from './main.js';
+import { runLogin } from './commands/login.js';
 import { CliError, UsageError } from './errors.js';
 import { API_BASE } from './api-client.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, commandSpec } from './help.js';
@@ -285,4 +286,8 @@ test('el cliente de Ctx usa la key guardada, y la variable de entorno gana', asy
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('defaultHandlers registra login con el flujo real', () => {
+  assert.equal(defaultHandlers.login, runLogin);
 });

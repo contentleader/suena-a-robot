@@ -37,22 +37,57 @@ async function readStdin(maxBytes: number): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function openBrowser(url: string): Promise<void> {
-  const [cmd, args]: [string, string[]] =
-    process.platform === 'darwin'
-      ? ['open', [url]]
-      : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '""', url]]
-        : ['xdg-open', [url]];
-  return new Promise((resolve, reject) => {
-    // Sin shell: la URL viaja como argumento, nunca interpolada en un comando.
-    const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
-    child.once('error', reject);
-    child.once('spawn', () => {
-      child.unref();
-      resolve();
+type SpawnLike = (
+  cmd: string,
+  args: string[],
+  opts: { stdio: 'ignore'; detached: true },
+) => {
+  once(event: 'error' | 'spawn', cb: () => void): unknown;
+  unref(): void;
+};
+
+// Abrir el navegador es una comodidad, nunca un requisito: la URL ya salió por
+// pantalla, así que cualquier fallo aquí se traga en silencio.
+export function createOpenBrowser(opts: {
+  spawn: SpawnLike;
+  platform: NodeJS.Platform;
+  env: Record<string, string | undefined>;
+}): (url: string) => Promise<void> {
+  return async (url) => {
+    // En CI o con la variable puesta no hay nadie frente a un navegador.
+    if (opts.env.CI !== undefined || opts.env.CONTENTLEADER_NO_BROWSER !== undefined) return;
+    // Solo https: la URL viene de la respuesta de un servidor, y un esquema
+    // como javascript: o file: no debe llegar al abridor del sistema.
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return;
+    }
+    if (parsed.protocol !== 'https:') return;
+
+    // Nunca `cmd /c start`: la `&` de la URL sería inyección de comandos. Aquí
+    // no hay shell y la URL viaja como un único argumento.
+    const [cmd, args]: [string, string[]] =
+      opts.platform === 'darwin'
+        ? ['open', [url]]
+        : opts.platform === 'win32'
+          ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+          : ['xdg-open', [url]];
+    await new Promise<void>((resolve) => {
+      try {
+        const child = opts.spawn(cmd, args, { stdio: 'ignore', detached: true });
+        // Un ENOENT (sin xdg-open, por ejemplo) llega como evento 'error'.
+        child.once('error', () => resolve());
+        child.once('spawn', () => {
+          child.unref();
+          resolve();
+        });
+      } catch {
+        resolve();
+      }
     });
-  });
+  };
 }
 
 export function realDeps(): Deps {
@@ -67,7 +102,7 @@ export function realDeps(): Deps {
     fetch: (input, init) => fetch(input, init),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
-    openBrowser,
+    openBrowser: createOpenBrowser({ spawn: spawn as SpawnLike, platform: process.platform, env: process.env }),
     hostname: () => hostname(),
     platform: process.platform,
     homedir: () => homedir(),

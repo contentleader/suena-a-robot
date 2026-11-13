@@ -1,12 +1,17 @@
 import { parseArgs } from './args.js';
 import type { Deps } from './deps.js';
 import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
+import { runLogin } from './commands/login.js';
 import { resolveApiKey } from './credentials.js';
 import { ApiError, CliError, UsageError, redact } from './errors.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, type CommandName } from './help.js';
 
 export type Ctx = { deps: Deps; client: ApiClient; baseUrl: string; argv: string[] };
 export type Handler = (ctx: Ctx) => Promise<number>;
+
+// Los comandos reales; bin.ts los pasa a main. main no los tiene por omisión
+// para que sus pruebas ejerciten el despacho sin tocar red ni disco.
+export const defaultHandlers: Partial<Record<CommandName, Handler>> = { login: runLogin };
 
 export async function main(
   argv: string[],

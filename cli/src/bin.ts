@@ -12,6 +12,6 @@ process.emitWarning = ((warning: unknown, ...args: unknown[]) => {
 }) as typeof process.emitWarning;
 
 // Import dinámico a propósito: uno estático se evaluaría antes del filtro de arriba.
-const { main } = await import('./main.js');
+const { main, defaultHandlers } = await import('./main.js');
 const { realDeps } = await import('./deps.js');
-process.exitCode = await main(process.argv.slice(2), realDeps());
+process.exitCode = await main(process.argv.slice(2), realDeps(), defaultHandlers);
