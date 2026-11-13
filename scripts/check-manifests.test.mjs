@@ -104,3 +104,14 @@ test('falta alguno de los tres ejemplos', async () => {
     assert.deepEqual(await withCopy((d) => rm(join(d, 'examples', name))), ['examples-missing'], name);
   }
 });
+
+test('marketplace.json sin metadata.description, o vacía', async () => {
+  assert.deepEqual(
+    await withCopy((d) => editJson(d, '.claude-plugin/marketplace.json', (j) => { delete j.metadata; })),
+    ['marketplace-description'],
+  );
+  assert.deepEqual(
+    await withCopy((d) => editJson(d, '.claude-plugin/marketplace.json', (j) => { j.metadata = { description: '  ' }; })),
+    ['marketplace-description'],
+  );
+});

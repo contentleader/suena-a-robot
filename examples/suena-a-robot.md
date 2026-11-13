@@ -27,14 +27,19 @@ curl -sS -X POST https://api.contentleader.ai/v1/suena-a-robot \
 
 ## Lo que responde la API
 
-Abreviada; los textos de cada tic los escribe la API y aquí van recortados con `…`:
+Abreviada: de los tics que trae, aquí va solo el primero, y sus textos son de ejemplo (los escribe la API en cada respuesta):
 
 ```json
 {
   "suena_a_robot": true,
   "tics": [
-    { "id": "…", "label": "…", "excerpt": "En el mundo actual", "span": { "start": 0, "end": 18 }, "explicacion": "…" },
-    { "id": "…", "label": "…", "excerpt": "potenciar tu marca", "span": { "start": 86, "end": 104 }, "explicacion": "…" }
+    {
+      "id": "apertura_generica",
+      "label": "Apertura de manual",
+      "excerpt": "En el mundo actual",
+      "span": { "start": 0, "end": 18 },
+      "explicacion": "Abrir con una generalidad suena a plantilla; empieza por lo que pasó."
+    }
   ],
   "reescrito": null,
   "aviso": null,

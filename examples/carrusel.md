@@ -29,7 +29,7 @@ Con `--json`, stdout trae el trabajo listo (abreviado; valores inventados, URLs 
 ```json
 {
   "trabajo_id": "5e4d3c2b-aaaa-4bbb-8ccc-ddddeeeeffff", "tipo": "carrusel", "estado": "listo",
-  "consulta": "/v1/trabajos/5e4d3c2b-aaaa-4bbb-8ccc-ddddeeeeffff", "creado": "2026-11-13T18:10:02.100Z",
+  "consulta": "/v1/trabajos/5e4d3c2b-aaaa-4bbb-8ccc-ddddeeeeffff", "creado": "2026-11-13T18:10:02.100000+00:00",
   "laminas": [
     { "n": 1, "rol": "gancho", "texto": "Tu precio no es lo que crees",
       "imagenes": { "tiktok": "https://…/1-tiktok.png?token=…", "instagram": "https://…/1-ig.png?token=…" } },

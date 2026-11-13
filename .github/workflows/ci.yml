@@ -54,6 +54,10 @@ jobs:
           node-version: 24
       - run: npm run test:scripts
       - run: node scripts/check-public.mjs
+      # Forma de las skills (cabeceras de los curl, aviso de key, bloque del
+      # CLI) y de los manifiestos que alguien instala o copia tal cual.
+      - run: node scripts/check-skills.mjs
+      - run: node scripts/check-manifests.mjs
       # clawhub/ se genera desde skills/: falla si alguien lo editó a mano o
       # cambió una skill sin regenerar la variante.
       - run: node scripts/build-clawhub.mjs --check

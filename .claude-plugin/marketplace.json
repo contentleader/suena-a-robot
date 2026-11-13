@@ -1,6 +1,9 @@
 {
   "name": "contentleader",
   "owner": { "name": "contentleader" },
+  "metadata": {
+    "description": "Plugin de contentleader para Claude Code: detecta texto en español que suena a robot, arma tu Brand Kit desde tu sitio y genera contenido y carruseles con tu marca."
+  },
   "plugins": [
     {
       "name": "contentleader",

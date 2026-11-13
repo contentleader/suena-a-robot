@@ -44,6 +44,12 @@ export async function checkManifests(root) {
     ? market.plugins.find((p) => p && p.name === 'contentleader' && p.source === './')
     : undefined;
   if (entry === undefined) problems.push('marketplace-source');
+  // Es lo que muestra `/plugin marketplace` al agregarlo; sin ella
+  // `claude plugin validate` avisa y el catálogo aparece sin explicación.
+  const marketDescription = market?.metadata?.description;
+  if (market !== undefined && (typeof marketDescription !== 'string' || marketDescription.trim() === '')) {
+    problems.push('marketplace-description');
+  }
 
   // Una sola versión para el CLI y el plugin: se publican juntos y quien
   // reporte un problema debe poder decir "la 0.1.0" sin ambigüedad.
