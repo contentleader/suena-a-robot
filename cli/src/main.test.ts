@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { main, type Ctx } from './main.js';
 import { CliError, UsageError } from './errors.js';
+import { API_BASE } from './api-client.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, commandSpec } from './help.js';
-import { fakeKey, memoryDeps } from './test-support.js';
+import { fakeKey, jsonResponse, memoryDeps } from './test-support.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -151,4 +152,102 @@ test('un comando sin handler responde que no está disponible, salida 1', async 
     assert.equal(await main([c.name], deps), 1);
     assert.equal(err(), `Error: el comando ${c.name} todavía no está disponible.\n`);
   }
+});
+
+// --- Cliente HTTP y errores de la API ---
+
+const signup = 'https://contentleader.ai/conectar?ref=cli&utm_content=unauthorized';
+const unauthorizedBody = { error: { code: 'unauthorized', message: 'Necesitas una API key.', signup_url: signup } };
+
+async function runMarcas(response: () => Response, env: Record<string, string> = {}) {
+  const t = memoryDeps({ env, fetch: (() => Promise.resolve(response())) as typeof fetch });
+  const code = await main(['marcas'], t.deps, {
+    marcas: async (ctx) => {
+      await ctx.client.request('GET', '/marcas');
+      return 0;
+    },
+  });
+  return { code, err: t.err(), out: t.out() };
+}
+
+test('401 sin key: mensaje, signup_url y cómo conectar la cuenta, salida 1', async () => {
+  const { code, err } = await runMarcas(() => jsonResponse(401, unauthorizedBody));
+  assert.equal(code, 1);
+  assert.ok(err.startsWith('Error: Necesitas una API key.\n'));
+  assert.ok(err.includes(`Crea tu cuenta o conecta tu key: ${signup}`));
+  assert.match(err, /Conecta tu cuenta con: npx contentleader login/);
+});
+
+test('401 con key: no afirma que sea inválida y no la imprime', async () => {
+  const key = fakeKey('ABCDEFGHIJKL1234');
+  const { code, err } = await runMarcas(() => jsonResponse(401, unauthorizedBody), { CONTENTLEADER_API_KEY: key });
+  assert.equal(code, 1);
+  assert.match(err, /Si tu key fue revocada o ya no sirve, crea otra con: npx contentleader login/);
+  assert.ok(!err.includes('Conecta tu cuenta con:'));
+  assert.ok(!err.includes(key));
+});
+
+test('429: imprime el message y la signup_url', async () => {
+  const body = { error: { code: 'rate_limited', message: 'Llegaste al límite de hoy.', signup_url: 'https://contentleader.ai/conectar?ref=cli&utm_content=rate_limited' } };
+  const { code, err } = await runMarcas(() => jsonResponse(429, body, { 'Retry-After': '60' }));
+  assert.equal(code, 1);
+  assert.match(err, /^Error: Llegaste al límite de hoy\.\n/);
+  assert.match(err, /Crea tu cuenta o conecta tu key: https:\/\/contentleader\.ai\/conectar\?ref=cli&utm_content=rate_limited/);
+  assert.ok(!err.includes('npx contentleader login'));
+});
+
+test('un error sin signup_url no imprime la línea de la cuenta', async () => {
+  const body = { error: { code: 'invalid_input', message: 'Falta el tema.' } };
+  const { code, err } = await runMarcas(() => jsonResponse(400, body));
+  assert.equal(code, 1);
+  assert.equal(err, 'Error: Falta el tema.\n');
+});
+
+test('si la API devuelve la key en su mensaje, no se imprime', async () => {
+  const key = fakeKey('ABCDEFGHIJKL1234');
+  const body = { error: { code: 'invalid_input', message: `rara ${key}` } };
+  const { err } = await runMarcas(() => jsonResponse(400, body));
+  assert.ok(!err.includes(key));
+});
+
+test('NetworkError: salida 1 con su mensaje', async () => {
+  const t = memoryDeps({ fetch: (() => Promise.reject(new Error('ECONNREFUSED'))) as typeof fetch });
+  const code = await main(['marcas'], t.deps, {
+    marcas: async (ctx) => {
+      await ctx.client.request('GET', '/marcas');
+      return 0;
+    },
+  });
+  assert.equal(code, 1);
+  assert.equal(t.err(), 'Error: No pudimos conectar con la API de contentleader. Revisa tu conexión e intenta de nuevo.\n');
+});
+
+test('Ctx trae baseUrl: la API real por omisión y localhost si se pide', async () => {
+  const seen: string[] = [];
+  const handler = async (ctx: Ctx) => {
+    seen.push(ctx.baseUrl);
+    return 0;
+  };
+  await main(['marcas'], memoryDeps().deps, { marcas: handler });
+  await main(['marcas'], memoryDeps({ env: { CONTENTLEADER_API_URL: 'http://localhost:8787/v1/' } }).deps, { marcas: handler });
+  assert.deepEqual(seen, [API_BASE, 'http://localhost:8787/v1']);
+});
+
+test('CONTENTLEADER_API_URL ajena: error de uso (salida 2) y el handler no corre', async () => {
+  const t = memoryDeps({ env: { CONTENTLEADER_API_URL: 'https://evil.example/v1' } });
+  let called = false;
+  const code = await main(['marcas'], t.deps, {
+    marcas: async () => {
+      called = true;
+      return 0;
+    },
+  });
+  assert.equal(code, 2);
+  assert.equal(called, false);
+  assert.match(t.err(), /CONTENTLEADER_API_URL solo acepta localhost/);
+});
+
+test('la ayuda funciona aunque CONTENTLEADER_API_URL sea inválida', async () => {
+  const t = memoryDeps({ env: { CONTENTLEADER_API_URL: 'https://evil.example/v1' } });
+  assert.equal(await main(['marcas', '--help'], t.deps), 0);
 });

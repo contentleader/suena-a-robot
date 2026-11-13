@@ -1,16 +1,11 @@
 import { parseArgs } from './args.js';
 import type { Deps } from './deps.js';
-import { CliError, UsageError } from './errors.js';
+import { createApiClient, resolveBaseUrl, type ApiClient } from './api-client.js';
+import { ApiError, CliError, UsageError, redact } from './errors.js';
 import { COMMANDS, renderCommandHelp, renderRootHelp, type CommandName } from './help.js';
 
-export type Ctx = { deps: Deps; argv: string[] };
+export type Ctx = { deps: Deps; client: ApiClient; baseUrl: string; argv: string[] };
 export type Handler = (ctx: Ctx) => Promise<number>;
-
-// Un error inesperado puede traer la key en su texto (una URL con ?key=, una
-// cabecera pegada por una librería): nunca se imprime sin pasar por aquí.
-export function redact(text: string): string {
-  return text.replace(/cl_live_[A-Za-z0-9_-]+/g, '[redacted]');
-}
 
 export async function main(
   argv: string[],
@@ -48,7 +43,17 @@ export async function main(
       deps.stderr.write(`Error: el comando ${spec.name} todavía no está disponible.\n`);
       return 1;
     }
-    return await handler({ deps, argv: rest });
+    // Se resuelve aquí y no antes: la ayuda no debe fallar por una variable
+    // de entorno mal puesta.
+    const baseUrl = resolveBaseUrl(deps.env);
+    const client = createApiClient({
+      baseUrl,
+      fetch: deps.fetch,
+      // Provisional: la resolución completa de la key (archivo guardado) llega con `login`.
+      getKey: () => Promise.resolve(deps.env.CONTENTLEADER_API_KEY?.trim() || null),
+      version: deps.version,
+    });
+    return await handler({ deps, client, baseUrl, argv: rest });
   } catch (e) {
     return reportError(e, spec.name, deps);
   }
@@ -58,6 +63,20 @@ function reportError(e: unknown, command: CommandName, deps: Deps): number {
   if (e instanceof UsageError) {
     deps.stderr.write(`Error: ${redact(e.message)}\nPrueba: npx contentleader ${command} --help\n`);
     return 2;
+  }
+  if (e instanceof ApiError) {
+    deps.stderr.write(`Error: ${redact(e.message)}\n`);
+    if (e.signupUrl) deps.stderr.write(`Crea tu cuenta o conecta tu key: ${redact(e.signupUrl)}\n`);
+    if (e.code === 'unauthorized') {
+      // Un 401 con key no siempre es una key mala: también ocurre cuando al
+      // usuario le falta permiso, así que el consejo no lo afirma.
+      deps.stderr.write(
+        e.keySent
+          ? 'Si tu key fue revocada o ya no sirve, crea otra con: npx contentleader login\n'
+          : 'Conecta tu cuenta con: npx contentleader login\n',
+      );
+    }
+    return 1;
   }
   if (e instanceof CliError) {
     deps.stderr.write(`Error: ${redact(e.message)}\n`);
