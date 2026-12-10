@@ -90,6 +90,10 @@ Este repo es un cliente y documentación de la API, nada más. El motor vive en 
 
 Para generar contenido y carruseles con tu marca, crea tu cuenta en [contentleader.ai](https://contentleader.ai/conectar?ref=skill&utm_source=github&utm_medium=readme&utm_campaign=suena-a-robot).
 
+## Privacidad y términos
+
+El uso del servicio se rige por el [aviso de privacidad](https://contentleader.ai/privacy) y los [términos y condiciones](https://contentleader.ai/terms) de contentleader.
+
 ## Licencia
 
 MIT. Mira [LICENSE](LICENSE).
