@@ -4,13 +4,15 @@ Una conversación en Claude Code con el plugin de contentleader instalado. El ag
 
 ## La primera vez: conectar la cuenta
 
-Recién instalado el plugin, el conector todavía no está conectado y el agente no ve sus herramientas. Le pide a la persona que corra:
+Recién instalado el plugin, el conector todavía no está conectado. La persona corre:
 
 ```text
 /mcp
 ```
 
-y que conecte `contentleader`. Se abre el navegador, la persona entra con su cuenta de contentleader (o la crea) y aprueba la conexión. De regreso en Claude Code, las herramientas ya están. Nunca le pide una key.
+El servidor del plugin aparece como `plugin:contentleader:contentleader`, pendiente de autenticar. Al autenticarlo se abre el navegador en contentleader: la persona entra con su cuenta (o la crea) y aprueba con un clic en «¿Conectar Claude a contentleader?». El navegador regresa a Claude Code y las herramientas quedan disponibles. Nadie le pide una key.
+
+Si el navegador está en otra computadora o en el teléfono, la dirección de regreso (`http://localhost:…/callback?…`) no carga: la persona copia la dirección completa de la barra del navegador y la pega en Claude Code antes de dos minutos.
 
 ## Lo que pide la persona
 
@@ -32,7 +34,7 @@ La herramienta contesta enseguida con un `trabajo_id` (el de abajo es de ejemplo
 
 Si el trabajo todavía no termina, vuelve a llamar a `estado_trabajo` con el mismo id hasta que esté listo.
 
-Si una llamada tarda o no contesta, el agente no vuelve a pedir el post con `curl` ni con el CLI: por esas vías sería una generación nueva. Repetir la misma petición por el conector en los siguientes diez minutos devuelve el mismo trabajo sin cobrar, y `estado_trabajo` con el id lo recupera.
+Si una llamada tarda o no contesta, el agente no vuelve a pedir el post con `curl` ni con el CLI: por esas vías sería una generación nueva. Repetir la misma petición por el conector en los siguientes diez minutos devuelve el mismo trabajo sin cobrar, y `estado_trabajo` con el id lo recupera. Si el conector dejó de responder y ya tiene el id, consultarlo con `npx contentleader trabajo <id>` tampoco cobra.
 
 ## Lo que le contesta el agente
 

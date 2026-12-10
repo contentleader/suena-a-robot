@@ -21,7 +21,9 @@ Dentro de Claude Code:
 /plugin install contentleader@contentleader
 ```
 
-Después corre `/mcp` y conecta `contentleader`: se abre tu navegador, entras con tu cuenta de contentleader (o la creas) y apruebas la conexión. No hay key que copiar ni variable que definir.
+Después corre `/mcp`. El servidor del plugin aparece como `plugin:contentleader:contentleader`, pendiente de autenticar: autentícalo y se abre tu navegador en contentleader. Ahí entras con tu cuenta (o la creas) y apruebas con un clic en «¿Conectar Claude a contentleader?». Al aprobar, el navegador regresa a Claude Code y las herramientas quedan listas. No hay key que copiar ni variable que definir.
+
+Si el navegador no está en la misma computadora que Claude Code (por ejemplo, si usas Claude Code a distancia o apruebas desde el teléfono), la página de regreso, `http://localhost:…/callback?…`, no carga. Copia la dirección completa de la barra del navegador y pégala en Claude Code antes de dos minutos.
 
 El plugin trae el conector y cuatro skills: `suena-a-robot`, `brand-kit`, `generar` y `carrusel`. Pídele a Claude cosas como «¿esto suena a robot?» o «hazme un carrusel de este tema y descárgalo»: con el conector usa sus herramientas, y sin él la API o el CLI. Nunca te pedirá que pegues una key en el chat. Las skills están en [skills/](skills/) y sirven también para otros agentes que lean archivos `SKILL.md`.
 
@@ -69,7 +71,7 @@ Te muestra un enlace y un código. Ábrelo, confirma que el código coincide y l
 | `marcas` | Lista las marcas de tu cuenta. | `npx contentleader marcas` |
 | `trabajo` | Consulta un trabajo por su id y, si es un carrusel listo, descarga sus imágenes. | `npx contentleader trabajo 9b8a7c6d-1234-4abc-8def-0123456789ab --descargar ./carrusel` |
 
-Cada `generar` y cada `carrusel` gasta una generación de tu plan, sea por el conector, el CLI o la API. `suena-a-robot` y `brand-kit` no. En [examples/](examples/) hay cuatro conversaciones de ejemplo con lo que hace el agente y lo que responde la API.
+Cada `generar` y cada `carrusel` gasta una generación de tu plan, sea por el conector, el CLI o la API. `suena-a-robot` y `brand-kit` no. En [examples/](examples/) hay cuatro conversaciones de ejemplo con lo que hace el agente y, en las del CLI, lo que responde la API.
 
 contentleader no publica en redes: te entrega el texto, las imágenes y el caption, y tú lo publicas o lo programas en la herramienta que uses.
 
@@ -77,7 +79,7 @@ contentleader no publica en redes: te entrega el texto, las imágenes y el capti
 
 - `suena-a-robot` manda el texto que quieres revisar. Ese texto no se guarda ni se registra: se revisa y se descarta. Si pides reescribirlo, además pasa por un modelo de lenguaje que produce la nueva versión.
 - `brand-kit` manda la URL del sitio; `generar` y `carrusel`, el tema y los canales o plataformas que elijas.
-- Si usas una key, vive solo en tu equipo, en un archivo que solo tú puedes leer (permisos `0600`), o en la variable `CONTENTLEADER_API_KEY` si la defines tú. El CLI nunca la imprime, nunca la recibe como argumento y solo la manda a la API de contentleader. Las imágenes se descargan sin ella. Con el conector no hay key en tu equipo: tu cliente guarda la conexión que aprobaste. Para ver tus keys y tus conexiones, o revocar alguna: [contentleader.ai/agents](https://contentleader.ai/agents).
+- Si usas una key, vive solo en tu equipo, en un archivo que solo tú puedes leer (permisos `0600`), o en la variable `CONTENTLEADER_API_KEY` si la defines tú. El CLI nunca la imprime, nunca la recibe como argumento y solo la manda a la API de contentleader. Las imágenes se descargan sin ella. Con el conector no hay API key: tu cliente guarda la conexión que aprobaste (sus tokens). Para ver tus keys y tus conexiones, o revocar alguna: [contentleader.ai/agents](https://contentleader.ai/agents).
 - Los errores traen un mensaje claro y, cuando aplica, el enlace para crear tu cuenta o subir de plan. Los topes de uso cambian; el mensaje de error siempre dice el vigente.
 
 ## Qué no hay aquí
