@@ -1,6 +1,6 @@
 ---
 name: carrusel
-description: "Crea un carrusel listo para TikTok (1080×1920) e Instagram (1080×1440) sobre un tema, con la voz y la paleta de la marca, y descarga los PNG. Requiere una API key de contentleader. Úsala cuando la persona pida un carrusel. English: creates ready-to-post carousels as PNG files."
+description: "Crea un carrusel listo para TikTok (1080×1920) e Instagram (1080×1440) sobre un tema, con la voz y la paleta de la marca, y descarga los PNG. Requiere una cuenta de contentleader. Úsala cuando la persona pida un carrusel. English: creates ready-to-post carousels as PNG files."
 metadata: {"openclaw":{"primaryEnv":"CONTENTLEADER_API_KEY","homepage":"https://contentleader.ai"}}
 ---
 
@@ -8,7 +8,7 @@ metadata: {"openclaw":{"primaryEnv":"CONTENTLEADER_API_KEY","homepage":"https://
 
 Crea con la API de contentleader un carrusel sobre un tema, con la voz y la paleta de la marca de la persona: láminas en PNG para TikTok (1080×1920) e Instagram (1080×1440), caption, hashtags y fuentes.
 
-**English:** creates a carousel through the contentleader API as PNG slides for TikTok (1080×1920) and Instagram (1080×1440), plus caption and hashtags. Needs an API key; each request spends one generation. contentleader does not publish to social networks.
+**English:** creates a carousel through the contentleader API as PNG slides for TikTok (1080×1920) and Instagram (1080×1440), plus caption and hashtags. Needs a contentleader account; each request spends one generation. contentleader does not publish to social networks.
 
 ## Cuándo usarla
 
@@ -124,4 +124,4 @@ Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 
 ### Cómo conseguir la key
 
-Sin key esta herramienta no funciona. Si la comprobación del paso 0 dice que `CONTENTLEADER_API_KEY` está vacía, no llames a la API: pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**. Con la variable definida, usa los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.
+Esta herramienta necesita la cuenta de la persona, y aquí la cuenta se conecta con una key: sin ella no funciona. Si la comprobación del paso 0 dice que `CONTENTLEADER_API_KEY` está vacía, no llames a la API: pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**. Con la variable definida, usa los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.

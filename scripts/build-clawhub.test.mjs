@@ -31,6 +31,24 @@ test('buildClawhubSkill quita el bloque cli:pointer con sus marcadores', () => {
   assert.throws(() => buildClawhubSkill(two, 'r'));
 });
 
+test('buildClawhubSkill quita el bloque del conector con su título: en ClawHub no hay navegador para conectarlo', () => {
+  const source =
+    '---\nname: x\ndescription: "d"\n---\n\nantes.\n\n<!-- mcp:start -->\n## Con el conector\n\nUsa `x` o corre `/mcp`.\n<!-- mcp:end -->\n\n## Cómo\n\n## Key\n\n<!-- cli:start -->\nnpx algo\n<!-- cli:end -->\n';
+  const out = buildClawhubSkill(source, 'solo HTTP\n');
+  assert.equal(out, `---\nname: x\ndescription: "d"\n${METADATA_LINE}\n---\n\nantes.\n\n## Cómo\n\n## Key\n\nsolo HTTP\n`);
+  const two = source.replace('## Cómo', '<!-- mcp:start -->\notro\n<!-- mcp:end -->\n\n## Cómo');
+  assert.throws(() => buildClawhubSkill(two, 'r'));
+});
+
+test('ninguna variante menciona el conector', async () => {
+  const built = await buildAll(ROOT);
+  for (const name of NAMES) {
+    for (const word of ['mcp:', '/mcp', 'conector', 'estado_trabajo', 'listar_marcas', 'brand_kit_desde_url']) {
+      assert.ok(!built[name].includes(word), `${name}: ${word}`);
+    }
+  }
+});
+
 test('buildClawhubSkill se niega si no hay exactamente un bloque cli', () => {
   assert.throws(() => buildClawhubSkill('---\nname: x\ndescription: "d"\n---\nsin bloque\n', 'r'));
   const two = '---\nname: x\ndescription: "d"\n---\n<!-- cli:start -->a<!-- cli:end -->\n<!-- cli:start -->b<!-- cli:end -->\n';
@@ -84,8 +102,8 @@ test('lo generado en disco: solo SKILL.md por skill, sin bit de ejecución, al d
     const text = await readFile(file, 'utf8');
     assert.equal(text, built[name], `${name}: desactualizado`);
     assert.deepEqual(checkText(`clawhub/${name}/SKILL.md`, text), [], name);
-    // La variante no tiene bloque cli ni npx; todo lo demás cumple.
-    assert.deepEqual(checkSkill(name, text), ['no-login-hint', 'cli-block-count'], name);
+    // La variante no tiene bloque cli, ni npx, ni el del conector; todo lo demás cumple.
+    assert.deepEqual(checkSkill(name, text), ['no-login-hint', 'mcp-block-count', 'cli-block-count'], name);
   }
 });
 

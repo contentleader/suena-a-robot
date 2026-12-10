@@ -19,6 +19,12 @@ Genera publicaciones.
 
 **English:** generates posts.
 
+<!-- mcp:start -->
+## Con el conector
+
+Usa \`generar\` y sigue con \`estado_trabajo\`; repetida por el conector dentro de diez minutos no cobra otra vez. Para conectar, \`/mcp\`.
+<!-- mcp:end -->
+
 ## Cómo
 
 \`\`\`bash
@@ -46,12 +52,12 @@ Corre \`npx contentleader login\`.
 
 const check = (text, dir = 'generar') => checkSkill(dir, text);
 
-test('SKILLS: las cuatro y cuáles exigen key', () => {
+test('SKILLS: las cuatro, cuáles exigen key y su herramienta del conector', () => {
   assert.deepEqual(SKILLS, {
-    'suena-a-robot': { needsKey: false },
-    'brand-kit': { needsKey: false },
-    generar: { needsKey: true },
-    carrusel: { needsKey: true },
+    'suena-a-robot': { needsKey: false, tool: 'suena_a_robot' },
+    'brand-kit': { needsKey: false, tool: 'brand_kit_desde_url' },
+    generar: { needsKey: true, tool: 'generar' },
+    carrusel: { needsKey: true, tool: 'carrusel' },
   });
 });
 
@@ -59,11 +65,58 @@ test('la muestra es válida', () => {
   assert.deepEqual(check(SAMPLE), []);
 });
 
+// La muestra pasada a brand-kit: su herramienta en vez de generar, y sin la
+// regla de los trabajos (la consulta de trabajos es de las skills de pago).
+const asBrandKit = (text) =>
+  text.replace('name: generar', 'name: brand-kit')
+    .replace('Usa `generar` y sigue con `estado_trabajo`; repetida por el conector dentro de diez minutos no cobra otra vez.', 'Usa `brand_kit_desde_url`.');
+
 test('sin bearer ni aviso de publicación también es válida para una skill sin key', () => {
-  const text = SAMPLE.replace('name: generar', 'name: brand-kit')
+  const text = asBrandKit(SAMPLE)
     .replaceAll('-H "Authorization: Bearer $CONTENTLEADER_API_KEY"', '-H "X-Algo: $CONTENTLEADER_API_KEY"')
     .replace('contentleader no publica en redes.', '');
   assert.deepEqual(checkSkill('brand-kit', text), []);
+});
+
+test('sin bloque del conector, o con dos, o con marcadores sueltos', () => {
+  const block = /<!-- mcp:start -->[\s\S]*?<!-- mcp:end -->\n\n/;
+  assert.deepEqual(check(SAMPLE.replace(block, '')), ['mcp-block-count']);
+  const two = SAMPLE.replace('## Key', '<!-- mcp:start -->\notro\n<!-- mcp:end -->\n\n## Key');
+  assert.deepEqual(check(two), ['mcp-block-count']);
+  assert.deepEqual(check(SAMPLE.replace('<!-- mcp:end -->', '')), ['mcp-block-count']);
+});
+
+test('el bloque del conector va antes del primer bloque de código', () => {
+  const block = SAMPLE.match(/<!-- mcp:start -->[\s\S]*?<!-- mcp:end -->\n\n/)[0];
+  const moved = SAMPLE.replace(block, '').replace('## Key', block + '## Key');
+  assert.notEqual(moved, SAMPLE);
+  assert.deepEqual(check(moved), ['mcp-block-place']);
+});
+
+test('el bloque del conector nombra la herramienta de la skill', () => {
+  assert.deepEqual(check(SAMPLE.replace('Usa `generar`', 'Usa la herramienta')), ['mcp-tool']);
+  // La de otra skill no cuenta.
+  assert.deepEqual(check(SAMPLE.replace('Usa `generar`', 'Usa `carrusel`')), ['mcp-tool']);
+});
+
+test('el bloque del conector dice cómo conectarlo', () => {
+  assert.deepEqual(check(SAMPLE.replace('Para conectar, `/mcp`.', 'Para conectar, apruébalo.')), ['mcp-connect']);
+});
+
+test('needsKey: el bloque manda a estado_trabajo y da la razón de no repetir por otra vía', () => {
+  assert.deepEqual(check(SAMPLE.replace('sigue con `estado_trabajo`', 'sigue')), ['mcp-no-repeat']);
+  assert.deepEqual(check(SAMPLE.replace('dentro de diez minutos', 'después')), ['mcp-no-repeat']);
+  // Una skill sin key no necesita esa regla.
+  assert.deepEqual(checkSkill('brand-kit', asBrandKit(SAMPLE)), []);
+});
+
+test('lo del conector fuera de su bloque: la variante de ClawHub lo quita y no debe quedar nada', () => {
+  for (const word of ['`/mcp`', '`estado_trabajo`', '`listar_marcas`', '`brand_kit_desde_url`']) {
+    assert.deepEqual(check(SAMPLE.replace('## Key', `Mira ${word}.\n\n## Key`)), ['mcp-outside-block'], word);
+  }
+  // La URL del servidor no es el comando /mcp, y el campo suena_a_robot de la
+  // respuesta de la API tampoco cuenta.
+  assert.deepEqual(check(SAMPLE.replace('## Key', 'El campo `suena_a_robot`.\n\n## Key')), []);
 });
 
 test('name distinto de la carpeta', () => {
@@ -231,9 +284,9 @@ test('las description de las cuatro skills son las literales', async () => {
     'brand-kit':
       'Arma el Brand Kit de una marca (propuesta, audiencias, voz y trato, palabras que sí y que no, colores) leyendo su sitio web. Úsala cuando la persona dé la URL de su negocio y quiera capturar o revisar su voz de marca. English: builds a Brand Kit from a website URL.',
     generar:
-      'Genera publicaciones listas para Instagram, LinkedIn, X, Facebook, email, blog o YouTube con la voz de la marca y fuentes citadas. Requiere una API key de contentleader. Úsala cuando la persona pida escribir contenido para sus redes o su blog. English: generates on-brand posts; contentleader does not publish them.',
+      'Genera publicaciones listas para Instagram, LinkedIn, X, Facebook, email, blog o YouTube con la voz de la marca y fuentes citadas. Requiere una cuenta de contentleader. Úsala cuando la persona pida escribir contenido para sus redes o su blog. English: generates on-brand posts; contentleader does not publish them.',
     carrusel:
-      'Crea un carrusel listo para TikTok (1080×1920) e Instagram (1080×1440) sobre un tema, con la voz y la paleta de la marca, y descarga los PNG. Requiere una API key de contentleader. Úsala cuando la persona pida un carrusel. English: creates ready-to-post carousels as PNG files.',
+      'Crea un carrusel listo para TikTok (1080×1920) e Instagram (1080×1440) sobre un tema, con la voz y la paleta de la marca, y descarga los PNG. Requiere una cuenta de contentleader. Úsala cuando la persona pida un carrusel. English: creates ready-to-post carousels as PNG files.',
   };
   assert.deepEqual((await readdir(join(ROOT, 'skills'))).sort(), Object.keys(expected).sort());
   for (const [name, description] of Object.entries(expected)) {

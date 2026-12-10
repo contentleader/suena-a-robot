@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // Revisa la forma de las skills de skills/. Un agente lee cada SKILL.md sin
-// más contexto para decidir si usa la API y cómo; si a un `curl` le falta una
-// cabecera o una skill de pago no avisa que necesita key, el agente falla con
-// la persona enfrente. Este chequeo atrapa esos olvidos antes de publicar.
+// más contexto para decidir si usa el conector, la API o el CLI, y cómo; si a
+// un `curl` le falta una cabecera, o una skill de pago no dice cómo retomar un
+// trabajo sin pedirlo otra vez, el agente falla con la persona enfrente. Este
+// chequeo atrapa esos olvidos antes de publicar.
 // Solo reporta códigos de problema, nunca el texto, igual que check-public.
 import { readdir, readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// `tool` es la herramienta del conector de contentleader (el servidor MCP) que
+// hace lo mismo que la skill.
 export const SKILLS = {
-  'suena-a-robot': { needsKey: false },
-  'brand-kit': { needsKey: false },
-  generar: { needsKey: true },
-  carrusel: { needsKey: true },
+  'suena-a-robot': { needsKey: false, tool: 'suena_a_robot' },
+  'brand-kit': { needsKey: false, tool: 'brand_kit_desde_url' },
+  generar: { needsKey: true, tool: 'generar' },
+  carrusel: { needsKey: true, tool: 'carrusel' },
 };
 
 const NAME_RE = /^[a-z0-9-]{1,64}$/;
@@ -26,6 +29,13 @@ const CLI_END = '<!-- cli:end -->';
 const POINTER_START = '<!-- cli:pointer:start -->';
 const POINTER_END = '<!-- cli:pointer:end -->';
 const POINTER_BLOCK = /<!-- cli:pointer:start -->[\s\S]*?<!-- cli:pointer:end -->/g;
+// Rodea lo que la skill dice del conector de contentleader (MCP). La variante de
+// ClawHub lo quita entero: ahí no hay navegador para conectar la cuenta, así que
+// nada sobre el conector debe quedar fuera de este bloque.
+const MCP_START = '<!-- mcp:start -->';
+const MCP_END = '<!-- mcp:end -->';
+const MCP_BLOCK = /<!-- mcp:start -->[\s\S]*?<!-- mcp:end -->/g;
+const MCP_ONLY = ['`/mcp`', '`estado_trabajo`', '`listar_marcas`', '`brand_kit_desde_url`'];
 
 function parseFrontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
@@ -134,6 +144,31 @@ export function checkSkill(dirName, text) {
     if (!text.includes('no publica en redes')) found.add('no-publish-disclaimer');
   }
 
+  // El conector va primero: si el agente ya lo tiene, es el camino sin key ni
+  // shell, y en las de pago es el único que no cobra dos veces si se repite una
+  // petición. Por eso el bloque va antes de cualquier comando, nombra la
+  // herramienta, dice cómo conectarlo y, en las de pago, cómo retomar un
+  // trabajo y por qué no se pide otra vez por otra vía.
+  const mcpBlocks = text.match(MCP_BLOCK) ?? [];
+  const mcpStarts = text.split(MCP_START).length - 1;
+  const mcpEnds = text.split(MCP_END).length - 1;
+  if (mcpStarts !== 1 || mcpEnds !== 1 || mcpBlocks.length !== 1) {
+    found.add('mcp-block-count');
+  } else {
+    const mcp = mcpBlocks[0];
+    const firstFence = text.search(/^(```|~~~)/m);
+    if (firstFence !== -1 && text.indexOf(mcp) > firstFence) found.add('mcp-block-place');
+    const tool = SKILLS[dirName]?.tool;
+    // Una carpeta que no es de las cuatro ya la reporta skills-set.
+    if (tool !== undefined && !mcp.includes(`\`${tool}\``)) found.add('mcp-tool');
+    if (!mcp.includes('`/mcp`')) found.add('mcp-connect');
+    if (SKILLS[dirName]?.needsKey && (!mcp.includes('`estado_trabajo`') || !mcp.includes('diez minutos'))) {
+      found.add('mcp-no-repeat');
+    }
+    const rest = text.replace(mcp, '');
+    if (MCP_ONLY.some((w) => rest.includes(w))) found.add('mcp-outside-block');
+  }
+
   // Todo lo que usa `npx` vive en un único bloque marcado: la variante de
   // ClawHub (solo HTTP) lo sustituye entero y no debe quedar ningún npx suelto.
   const starts = text.split(CLI_START).length - 1;
@@ -157,6 +192,7 @@ export function checkSkill(dirName, text) {
     'frontmatter', 'name-mismatch', 'description-format', 'no-english-summary',
     'no-curl', 'curl-header', 'curl-host', 'curl-content-type',
     'no-signup-url', 'no-login-hint', 'no-api-key-env', 'no-bearer', 'no-publish-disclaimer',
+    'mcp-block-count', 'mcp-block-place', 'mcp-tool', 'mcp-connect', 'mcp-no-repeat', 'mcp-outside-block',
     'cli-block-count', 'cli-block-place', 'cli-pointer-count', 'npx-outside-cli', 'too-long',
   ];
   return order.filter((p) => found.has(p));

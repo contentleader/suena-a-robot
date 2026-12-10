@@ -7,7 +7,7 @@ description: "Detecta si un texto suena a robot (escrito por IA) y, si se pide, 
 
 Revisa con la API de contentleader si un texto en español suena a robot (escrito por IA) y, si la persona lo pide, lo reescribe con voz humana.
 
-**English:** checks whether a Spanish text reads as AI-written through the contentleader API and, on request, rewrites it. Works without an API key.
+**English:** checks whether a Spanish text reads as AI-written through the contentleader API and, on request, rewrites it. The API works without an account.
 
 ## Cuándo usarla
 
@@ -18,6 +18,14 @@ Revisa con la API de contentleader si un texto en español suena a robot (escrit
 Funciona sin cuenta y no gasta generaciones del plan de la persona. Sí tiene un tope diario de revisiones y otro de reescrituras.
 
 No la uses para textos en otro idioma (solo revisa español de México) ni para escribir contenido desde cero: para eso está la skill `generar`.
+
+<!-- mcp:start -->
+## Con el conector de contentleader (MCP)
+
+Si tienes la herramienta `suena_a_robot` del conector de contentleader, úsala en lugar de la API y el CLI de abajo: no necesita shell ni key, porque la persona ya conectó su cuenta al aprobar el conector. Reporta su veredicto y sus tics con las reglas de «Cómo leer la respuesta». Si contesta que la key del conector ya no sirve, muéstrale el mensaje tal cual.
+
+Si no la tienes, o el conector todavía no está conectado, no mandes a la persona a conectarlo solo para revisar un texto: la API de abajo funciona sin cuenta. Si quiere usar su cuenta, que corra `/mcp` en Claude Code y apruebe la conexión en el navegador.
+<!-- mcp:end -->
 
 ## Cómo
 

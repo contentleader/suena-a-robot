@@ -1,6 +1,6 @@
 ---
 name: generar
-description: "Genera publicaciones listas para Instagram, LinkedIn, X, Facebook, email, blog o YouTube con la voz de la marca y fuentes citadas. Requiere una API key de contentleader. Úsala cuando la persona pida escribir contenido para sus redes o su blog. English: generates on-brand posts; contentleader does not publish them."
+description: "Genera publicaciones listas para Instagram, LinkedIn, X, Facebook, email, blog o YouTube con la voz de la marca y fuentes citadas. Requiere una cuenta de contentleader. Úsala cuando la persona pida escribir contenido para sus redes o su blog. English: generates on-brand posts; contentleader does not publish them."
 metadata: {"openclaw":{"primaryEnv":"CONTENTLEADER_API_KEY","homepage":"https://contentleader.ai"}}
 ---
 
@@ -8,7 +8,7 @@ metadata: {"openclaw":{"primaryEnv":"CONTENTLEADER_API_KEY","homepage":"https://
 
 Genera con la API de contentleader una pieza por canal (Instagram, LinkedIn, X, Facebook, email, blog o YouTube) sobre un tema, con la voz de la marca de la persona y las fuentes de los datos que usa.
 
-**English:** generates one on-brand post per channel through the contentleader API, with cited sources. Needs an API key; each request spends one generation from the user's plan. contentleader does not publish to social networks.
+**English:** generates one on-brand post per channel through the contentleader API, with cited sources. Needs a contentleader account; each request spends one generation from the user's plan. contentleader does not publish to social networks.
 
 ## Cuándo usarla
 
@@ -117,4 +117,4 @@ Nunca le pidas a la persona que pegue su key en el chat, y nunca la imprimas.
 
 ### Cómo conseguir la key
 
-Sin key esta herramienta no funciona. Si la comprobación del paso 0 dice que `CONTENTLEADER_API_KEY` está vacía, no llames a la API: pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**. Con la variable definida, usa los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.
+Esta herramienta necesita la cuenta de la persona, y aquí la cuenta se conecta con una key: sin ella no funciona. Si la comprobación del paso 0 dice que `CONTENTLEADER_API_KEY` está vacía, no llames a la API: pídele a la persona que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez), que la guarde como la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas y **no la pegue en el chat**. Con la variable definida, usa los `curl` de arriba. Si con la key definida la API responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.

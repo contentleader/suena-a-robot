@@ -1,13 +1,13 @@
 ---
 name: carrusel
-description: "Crea un carrusel listo para TikTok (1080×1920) e Instagram (1080×1440) sobre un tema, con la voz y la paleta de la marca, y descarga los PNG. Requiere una API key de contentleader. Úsala cuando la persona pida un carrusel. English: creates ready-to-post carousels as PNG files."
+description: "Crea un carrusel listo para TikTok (1080×1920) e Instagram (1080×1440) sobre un tema, con la voz y la paleta de la marca, y descarga los PNG. Requiere una cuenta de contentleader. Úsala cuando la persona pida un carrusel. English: creates ready-to-post carousels as PNG files."
 ---
 
 # carrusel
 
 Crea con la API de contentleader un carrusel sobre un tema, con la voz y la paleta de la marca de la persona: láminas en PNG para TikTok (1080×1920) e Instagram (1080×1440), caption, hashtags y fuentes.
 
-**English:** creates a carousel through the contentleader API as PNG slides for TikTok (1080×1920) and Instagram (1080×1440), plus caption and hashtags. Needs an API key; each request spends one generation. contentleader does not publish to social networks.
+**English:** creates a carousel through the contentleader API as PNG slides for TikTok (1080×1920) and Instagram (1080×1440), plus caption and hashtags. Needs a contentleader account; each request spends one generation. contentleader does not publish to social networks.
 
 ## Cuándo usarla
 
@@ -18,6 +18,20 @@ La persona pide un carrusel para TikTok o Instagram y tiene cuenta en contentlea
 Un carrusel tarda unos minutos. Díselo a la persona y no la dejes esperando sin aviso: puedes seguir con otra cosa mientras termina.
 
 Para publicaciones de texto sin láminas (LinkedIn, X, email, blog…) usa la skill `generar`.
+
+<!-- mcp:start -->
+## Con el conector de contentleader (MCP)
+
+Si tienes las herramientas del conector de contentleader (`carrusel`, `estado_trabajo`, `listar_marcas`), úsalas en lugar de la API y el CLI de abajo: no piden key, porque la persona conectó su cuenta al aprobar el conector.
+
+- `carrusel` del conector también gasta una generación: confirma antes el tema, las plataformas y la marca, igual que arriba. `listar_marcas` da el id de cada marca.
+- Contesta enseguida con un `trabajo_id`. Díselo a la persona y pide el resultado con `estado_trabajo`, que no gasta nada, hasta que esté `listo` o `fallido`. Muéstralo como dice «Cómo leer la respuesta».
+- Las láminas llegan como URLs. Para bajar los PNG sí hace falta el shell: `curl -o lamina-01.png 'URL'`, sin key. Si las URLs vencieron, `estado_trabajo` da otras.
+- **Nunca vuelvas a pedir por `curl` o por el CLI algo que ya pediste por el conector**, aunque tarde o una llamada no conteste: la misma petición repetida por el conector dentro de diez minutos devuelve el mismo trabajo sin cobrar, pero repetida por otra vía gasta otra generación. Si la persona quiere otra versión, la herramienta explica cómo pedirla.
+- En Claude Code con el plugin de contentleader, si no ves estas herramientas o una contesta que hay que conectar la cuenta, pídele a la persona que corra `/mcp` y apruebe la conexión en el navegador. No le pidas una key. Si una contesta que la key del conector ya no sirve, muéstrale el mensaje tal cual.
+
+Sin el conector (en una terminal, una automatización o un agente que no lo tiene), sigue con la API o el CLI.
+<!-- mcp:end -->
 
 ## Cómo
 

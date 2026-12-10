@@ -1,13 +1,13 @@
 ---
 name: generar
-description: "Genera publicaciones listas para Instagram, LinkedIn, X, Facebook, email, blog o YouTube con la voz de la marca y fuentes citadas. Requiere una API key de contentleader. Úsala cuando la persona pida escribir contenido para sus redes o su blog. English: generates on-brand posts; contentleader does not publish them."
+description: "Genera publicaciones listas para Instagram, LinkedIn, X, Facebook, email, blog o YouTube con la voz de la marca y fuentes citadas. Requiere una cuenta de contentleader. Úsala cuando la persona pida escribir contenido para sus redes o su blog. English: generates on-brand posts; contentleader does not publish them."
 ---
 
 # generar
 
 Genera con la API de contentleader una pieza por canal (Instagram, LinkedIn, X, Facebook, email, blog o YouTube) sobre un tema, con la voz de la marca de la persona y las fuentes de los datos que usa.
 
-**English:** generates one on-brand post per channel through the contentleader API, with cited sources. Needs an API key; each request spends one generation from the user's plan. contentleader does not publish to social networks.
+**English:** generates one on-brand post per channel through the contentleader API, with cited sources. Needs a contentleader account; each request spends one generation from the user's plan. contentleader does not publish to social networks.
 
 ## Cuándo usarla
 
@@ -16,6 +16,19 @@ La persona pide escribir contenido para sus redes, su newsletter o su blog, y ti
 **Cada `POST /v1/generar` gasta una generación del plan de la persona.** Antes de llamarlo, confirma con ella el tema y los canales (y la marca, si tiene varias). No lo llames para probar ni lo repitas para "mejorar" el resultado sin que te lo pida.
 
 Para TikTok o un carrusel de imágenes usa la skill `carrusel`: TikTok no es un canal de `generar`.
+
+<!-- mcp:start -->
+## Con el conector de contentleader (MCP)
+
+Si tienes las herramientas del conector de contentleader (`generar`, `estado_trabajo`, `listar_marcas`), úsalas en lugar de la API y el CLI de abajo: no piden key ni shell, porque la persona conectó su cuenta al aprobar el conector.
+
+- `generar` del conector también gasta una generación: confirma antes el tema y los canales, igual que arriba. Si tiene varias marcas, `listar_marcas` da el id de cada una.
+- Contesta enseguida con un `trabajo_id`. Díselo a la persona y pide el resultado con `estado_trabajo`, que no gasta nada, hasta que esté `listo` o `fallido`. Muéstralo como dice «Cómo leer la respuesta».
+- **Nunca vuelvas a pedir por `curl` o por el CLI algo que ya pediste por el conector**, aunque tarde o una llamada no conteste: la misma petición repetida por el conector dentro de diez minutos devuelve el mismo trabajo sin cobrar, pero repetida por otra vía gasta otra generación. Si la persona quiere otra versión, la herramienta explica cómo pedirla.
+- En Claude Code con el plugin de contentleader, si no ves estas herramientas o una contesta que hay que conectar la cuenta, pídele a la persona que corra `/mcp` y apruebe la conexión en el navegador. No le pidas una key. Si una contesta que la key del conector ya no sirve, muéstrale el mensaje tal cual.
+
+Sin el conector (en una terminal, una automatización o un agente que no lo tiene), sigue con la API o el CLI.
+<!-- mcp:end -->
 
 ## Cómo
 

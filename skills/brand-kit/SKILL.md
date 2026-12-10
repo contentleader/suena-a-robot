@@ -7,7 +7,7 @@ description: "Arma el Brand Kit de una marca (propuesta, audiencias, voz y trato
 
 Lee el sitio web de un negocio con la API de contentleader y devuelve un Brand Kit: propuesta, audiencias, voz y trato, palabras que sí y que no, y colores.
 
-**English:** reads a business website through the contentleader API and returns a Brand Kit (value proposition, audiences, voice, words to use and avoid, colors). Works without an API key; saving it needs one.
+**English:** reads a business website through the contentleader API and returns a Brand Kit (value proposition, audiences, voice, words to use and avoid, colors). The API works without an account; saving it as a brand needs one.
 
 ## Cuándo usarla
 
@@ -17,6 +17,14 @@ Lee el sitio web de un negocio con la API de contentleader y devuelve un Brand K
 Funciona sin cuenta y no gasta generaciones del plan de la persona. Tiene un tope diario de Brand Kits.
 
 No la uses para revisar si un texto suena a robot (skill `suena-a-robot`) ni para escribir contenido (skill `generar`).
+
+<!-- mcp:start -->
+## Con el conector de contentleader (MCP)
+
+Si tienes la herramienta `brand_kit_desde_url` del conector de contentleader, úsala en lugar de la API y el CLI de abajo: no necesita shell ni key, y con `guardar` deja el Brand Kit como marca en la cuenta que la persona conectó (pregúntale antes, igual que abajo). Tarda hasta un minuto. Preséntalo con las reglas de «Cómo leer la respuesta». Si no sabes si una marca alcanzó a guardarse, revisa con `listar_marcas` en vez de guardarla otra vez por otra vía.
+
+Si no la tienes, o el conector todavía no está conectado, y la persona solo quiere ver su Brand Kit, usa la API de abajo: funciona sin cuenta. Para guardarlo como marca sí hace falta la cuenta: en Claude Code, pídele que corra `/mcp` y apruebe la conexión en el navegador antes de buscar una key.
+<!-- mcp:end -->
 
 ## Cómo
 

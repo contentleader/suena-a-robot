@@ -8,7 +8,7 @@ metadata: {"openclaw":{"primaryEnv":"CONTENTLEADER_API_KEY","homepage":"https://
 
 Lee el sitio web de un negocio con la API de contentleader y devuelve un Brand Kit: propuesta, audiencias, voz y trato, palabras que sí y que no, y colores.
 
-**English:** reads a business website through the contentleader API and returns a Brand Kit (value proposition, audiences, voice, words to use and avoid, colors). Works without an API key; saving it needs one.
+**English:** reads a business website through the contentleader API and returns a Brand Kit (value proposition, audiences, voice, words to use and avoid, colors). The API works without an account; saving it as a brand needs one.
 
 ## Cuándo usarla
 
@@ -100,4 +100,4 @@ Los `curl` leen la key de la variable de entorno `CONTENTLEADER_API_KEY`. Nunca 
 
 ### Cómo conseguir la key
 
-Esta herramienta funciona sin key. Si la persona quiere más tope o guardar el Brand Kit como marca, pídele que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez) y que la deje en la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas. Que no la pegue en el chat. Con la variable definida, agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"` al `curl`. Si después responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.
+Esta herramienta funciona sin key. Si la persona quiere más tope o guardar el Brand Kit como marca, necesita usar su cuenta, y aquí la cuenta se conecta con una key: pídele que cree su key en https://contentleader.ai/conectar?ref=skill (se muestra una sola vez) y que la deje en la variable de entorno `CONTENTLEADER_API_KEY` del entorno donde corren tus llamadas. Que no la pegue en el chat. Con la variable definida, agrega `-H "Authorization: Bearer $CONTENTLEADER_API_KEY"` al `curl`. Si después responde 401, esa key ya no sirve: que cree otra en el mismo lugar. Sus keys, para verlas o revocarlas, están en https://contentleader.ai/agents.

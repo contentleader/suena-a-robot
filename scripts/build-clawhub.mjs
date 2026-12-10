@@ -14,7 +14,9 @@
 // la key en la web y dejarla en CONTENTLEADER_API_KEY sin pasarla por el chat.
 // La frase que remite a ese bloque desde más arriba ("mira el final de esta
 // skill") va entre `<!-- cli:pointer:start -->…<!-- cli:pointer:end -->` y se
-// quita: sin CLI, mandaría al agente a buscar algo que no existe.
+// quita: sin CLI, mandaría al agente a buscar algo que no existe. Por la misma
+// razón se quita `<!-- mcp:start -->…<!-- mcp:end -->`, lo que la skill dice del
+// conector de contentleader.
 import { chmod, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,12 +33,17 @@ export const METADATA_LINE = `metadata: ${JSON.stringify({
 const CLI_BLOCK = /<!-- cli:start -->[\s\S]*?<!-- cli:end -->/g;
 // Con los saltos que lo siguen, para no dejar un párrafo vacío.
 const POINTER_BLOCK = /<!-- cli:pointer:start -->[\s\S]*?<!-- cli:pointer:end -->\n*/g;
+// Lo que la skill dice del conector de contentleader, título incluido. En
+// ClawHub la conexión es solo con key: no hay navegador para aprobar el
+// conector, y mencionarlo mandaría al agente a buscar herramientas que no tiene.
+const MCP_BLOCK = /<!-- mcp:start -->[\s\S]*?<!-- mcp:end -->\n*/g;
 
 export function buildClawhubSkill(source, httpReplacement) {
   const blocks = source.match(CLI_BLOCK) ?? [];
   if (blocks.length !== 1) throw new Error('la skill debe tener exactamente un bloque cli');
   const pointers = source.match(POINTER_BLOCK) ?? [];
   if (pointers.length > 1) throw new Error('la skill tiene más de un bloque cli:pointer');
+  if ((source.match(MCP_BLOCK) ?? []).length > 1) throw new Error('la skill tiene más de un bloque mcp');
   const fm = /^---\n([\s\S]*?)\n---\n/.exec(source);
   if (!fm) throw new Error('la skill no tiene frontmatter');
   const lines = fm[1].split('\n');
@@ -45,6 +52,7 @@ export function buildClawhubSkill(source, httpReplacement) {
   lines.splice(at + 1, 0, METADATA_LINE);
   const body = source
     .slice(fm[0].length)
+    .replace(MCP_BLOCK, '')
     .replace(POINTER_BLOCK, '')
     .replace(blocks[0], httpReplacement.replace(/\n+$/, ''));
   return `---\n${lines.join('\n')}\n---\n${body}`;
