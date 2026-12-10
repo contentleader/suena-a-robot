@@ -134,8 +134,8 @@ test('README con una cifra de tope diario', async () => {
   assert.deepEqual(await withCopy((d) => editText(d, 'README.md', (t) => `${t}\nHasta 20 / día sin cuenta.\n`)), ['readme-limits']);
 });
 
-test('falta alguno de los tres ejemplos', async () => {
-  for (const name of ['suena-a-robot.md', 'brand-kit.md', 'carrusel.md']) {
+test('falta alguno de los cuatro ejemplos', async () => {
+  for (const name of ['suena-a-robot.md', 'brand-kit.md', 'carrusel.md', 'conector.md']) {
     assert.deepEqual(await withCopy((d) => rm(join(d, 'examples', name))), ['examples-missing'], name);
   }
 });

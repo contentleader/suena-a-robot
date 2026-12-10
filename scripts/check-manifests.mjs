@@ -24,7 +24,7 @@ export const README_FRAGMENTS = [
   MCP_URL,
 ];
 
-const EXAMPLES = ['suena-a-robot.md', 'brand-kit.md', 'carrusel.md'];
+const EXAMPLES = ['suena-a-robot.md', 'brand-kit.md', 'carrusel.md', 'conector.md'];
 
 async function readJson(root, path) {
   try {
