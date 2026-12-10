@@ -6,5 +6,11 @@
   "homepage": "https://contentleader.ai",
   "repository": "https://github.com/contentleader/suena-a-robot",
   "license": "MIT",
-  "keywords": ["contenido", "marketing", "español", "carruseles", "brand-kit"]
+  "keywords": ["contenido", "marketing", "español", "carruseles", "brand-kit"],
+  "mcpServers": {
+    "contentleader": {
+      "type": "http",
+      "url": "https://mcp.contentleader.ai/mcp"
+    }
+  }
 }

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Revisa los manifiestos del plugin, la config del MCP, el README y los
 // ejemplos. Son lo que alguien instala o copia tal cual: un `source` mal
-// puesto deja el plugin sin skills y una URL equivocada en mcp.json manda la
-// key de la persona a otro lado. Solo reporta códigos de problema.
+// puesto deja el plugin sin skills, una URL equivocada manda la conexión de la
+// persona a otro lado y una cabecera de más le impide conectar su cuenta.
+// Solo reporta códigos de problema.
 import { access, readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 const MCP_URL = 'https://mcp.contentleader.ai/mcp';
 
 // Lo mínimo para que alguien llegue a usar el repo por cualquiera de los tres
-// caminos, sepa la licencia y cree su cuenta con la atribución correcta.
+// caminos (el CLI, el plugin y el conector por su URL), sepa la licencia y
+// cree su cuenta con la atribución correcta.
 export const README_FRAGMENTS = [
   'npx contentleader login',
   '/plugin marketplace add contentleader/suena-a-robot',
@@ -19,6 +21,7 @@ export const README_FRAGMENTS = [
   'mcp.json',
   'LICENSE',
   'ref=skill',
+  MCP_URL,
 ];
 
 const EXAMPLES = ['suena-a-robot.md', 'brand-kit.md', 'carrusel.md'];
@@ -60,6 +63,32 @@ export async function checkManifests(root) {
   }
 
   if (mcp?.mcpServers?.contentleader?.url !== MCP_URL) problems.push('mcp-url');
+  // Sin cabeceras, ni vacías: el servidor solo invita a conectar la cuenta en
+  // el navegador cuando la petición llega sin credencial. Una cabecera armada
+  // con una variable sin definir llega vacía o con el texto literal, cuenta
+  // como una key mala y la persona nunca ve la pantalla para conectar.
+  if (mcp?.mcpServers?.contentleader !== undefined && 'headers' in mcp.mcpServers.contentleader) {
+    problems.push('mcp-headers');
+  }
+
+  // El plugin registra el mismo servidor, con la misma regla: instalarlo y
+  // aprobar en el navegador es todo lo que hace falta. Solo ese servidor.
+  const servers = plugin?.mcpServers;
+  const server = servers?.contentleader;
+  const pluginMcpOk =
+    servers !== null && typeof servers === 'object' && Object.keys(servers).length === 1 &&
+    server?.type === 'http' && server.url === MCP_URL && !('headers' in server);
+  if (plugin !== undefined && !pluginMcpOk) problems.push('plugin-mcp');
+
+  // Un .mcp.json en la raíz no hace falta (el plugin trae el servidor en
+  // plugin.json) y Claude Code lo leería como MCP del proyecto para cualquiera
+  // que abra este repo.
+  try {
+    await access(join(root, '.mcp.json'));
+    problems.push('root-mcp-json');
+  } catch {
+    /* no existe: bien */
+  }
 
   let readme = '';
   try {

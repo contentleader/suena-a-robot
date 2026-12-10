@@ -2,8 +2,7 @@
   "mcpServers": {
     "contentleader": {
       "type": "http",
-      "url": "https://mcp.contentleader.ai/mcp",
-      "headers": { "Authorization": "Bearer ${CONTENTLEADER_API_KEY}" }
+      "url": "https://mcp.contentleader.ai/mcp"
     }
   }
 }
