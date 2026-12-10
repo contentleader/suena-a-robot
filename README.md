@@ -6,9 +6,42 @@ Detecta si tu texto en español suena a robot, arma el Brand Kit de tu marca des
 
 ## Inicio rápido
 
-Hay tres caminos. Los tres hablan con la misma API.
+Hay tres caminos. Los tres hablan con la misma API y con la misma cuenta de contentleader:
 
-### 1. En tu terminal, con el CLI
+- **En Claude Code o en otro cliente de chat:** el conector. Lo agregas, lo apruebas en el navegador con tu cuenta y listo, sin keys.
+- **En una terminal, en CI o en una automatización:** el CLI, conectado con `npx contentleader login` o con la variable `CONTENTLEADER_API_KEY`.
+- **Sin cuenta:** `suena-a-robot` y `brand-kit` funcionan con el CLI o con la API directa, sin conectar nada. El conector, en cambio, pide tu cuenta para todo.
+
+### 1. En Claude Code, con el plugin
+
+Dentro de Claude Code:
+
+```text
+/plugin marketplace add contentleader/suena-a-robot
+/plugin install contentleader@contentleader
+```
+
+Después corre `/mcp` y conecta `contentleader`: se abre tu navegador, entras con tu cuenta de contentleader (o la creas) y apruebas la conexión. No hay key que copiar ni variable que definir.
+
+El plugin trae el conector y cuatro skills: `suena-a-robot`, `brand-kit`, `generar` y `carrusel`. Pídele a Claude cosas como «¿esto suena a robot?» o «hazme un carrusel de este tema y descárgalo»: con el conector usa sus herramientas, y sin él la API o el CLI. Nunca te pedirá que pegues una key en el chat. Las skills están en [skills/](skills/) y sirven también para otros agentes que lean archivos `SKILL.md`.
+
+### 2. En cualquier cliente MCP, con el conector
+
+El conector de contentleader es un servidor MCP remoto en `https://mcp.contentleader.ai/mcp`. Agrega esa URL en tu cliente, sin key ni cabeceras, y apruébalo en el navegador cuando te lo pida. [mcp.json](mcp.json) tiene la configuración lista para copiar. En Claude Code sin el plugin:
+
+```bash
+claude mcp add --transport http contentleader https://mcp.contentleader.ai/mcp
+```
+
+Si tu cliente no puede conectar la cuenta en el navegador, el conector también acepta una API key en la cabecera `Authorization: Bearer`. Crea tu key en [contentleader.ai/conectar](https://contentleader.ai/conectar?ref=skill), defínela como `CONTENTLEADER_API_KEY` en tu entorno, sin escribirla en el comando, y agrega el servidor con la referencia a la variable entre comillas simples. En Claude Code:
+
+```bash
+claude mcp add --transport http contentleader https://mcp.contentleader.ai/mcp --header 'Authorization: Bearer ${CONTENTLEADER_API_KEY}'
+```
+
+Con las comillas simples tu shell no cambia la variable por la key: la configuración guarda `${CONTENTLEADER_API_KEY}` y Claude Code la lee del entorno al conectarse, así que la key no queda en tu historial ni en claro. Esa forma solo sirve con la variable definida: sin ella, el conector no recibe una key válida y nunca te ofrece conectar tu cuenta. Por eso no la guardes en la configuración de un proyecto compartido, y no la agregues si ya tienes el plugin.
+
+### 3. En tu terminal, con el CLI
 
 No instalas nada: corre con `npx` y Node 24 o más reciente.
 
@@ -22,30 +55,7 @@ npx contentleader suena-a-robot "En el mundo actual, la innovación es clave par
 npx contentleader login
 ```
 
-Te muestra un enlace y un código. Ábrelo, confirma que el código coincide y listo: tu key queda guardada en tu equipo, sin copiarla ni pegarla en ningún lado. Más detalles en [cli/README.md](cli/README.md).
-
-### 2. En Claude Code, con las skills
-
-Dentro de Claude Code:
-
-```text
-/plugin marketplace add contentleader/suena-a-robot
-/plugin install contentleader@contentleader
-```
-
-El plugin trae cuatro skills: `suena-a-robot`, `brand-kit`, `generar` y `carrusel`. Pídele a Claude cosas como «¿esto suena a robot?» o «hazme un carrusel de este tema y descárgalo», y Claude sabe cómo llamar a la API. Cuando haga falta tu key, te pedirá conectar tu cuenta con `npx contentleader login`; nunca te pedirá que la pegues en el chat. Las skills están en [skills/](skills/) y sirven también para otros agentes que lean archivos `SKILL.md`.
-
-### 3. En cualquier cliente MCP, con el servidor remoto
-
-El servidor MCP de contentleader vive en `https://mcp.contentleader.ai/mcp`. Con Claude Code, define antes `CONTENTLEADER_API_KEY` en tu entorno, sin escribir la key en el comando, y agrega el servidor con la referencia a la variable entre comillas simples:
-
-```bash
-claude mcp add --transport http --scope project contentleader https://mcp.contentleader.ai/mcp --header 'Authorization: Bearer ${CONTENTLEADER_API_KEY}'
-```
-
-Con las comillas simples tu shell no cambia la variable por la key: el `.mcp.json` de tu proyecto guarda `${CONTENTLEADER_API_KEY}`, la misma forma que [mcp.json](mcp.json), y Claude Code la lee del entorno al conectarse. Así la key no queda en tu historial ni en claro en la configuración.
-
-Para otros clientes, [mcp.json](mcp.json) tiene la configuración lista para copiar a la de tu cliente (en Claude Code, al `.mcp.json` de tu proyecto). El plugin de Claude Code no la carga solo: con `CONTENTLEADER_API_KEY` sin definir, la cabecera no se puede armar y la conexión falla. Define antes la variable con tu key, que creas en [contentleader.ai/conectar](https://contentleader.ai/conectar?ref=skill). Sin key, el MCP ofrece solo la herramienta `suena_a_robot`: quita el bloque `headers` y listo.
+Te muestra un enlace y un código. Ábrelo, confirma que el código coincide y listo: tu key queda guardada en tu equipo, sin copiarla ni pegarla en ningún lado. En CI o en una automatización, define en su lugar `CONTENTLEADER_API_KEY`. Más detalles en [cli/README.md](cli/README.md).
 
 ## Comandos del CLI
 
@@ -59,7 +69,7 @@ Para otros clientes, [mcp.json](mcp.json) tiene la configuración lista para cop
 | `marcas` | Lista las marcas de tu cuenta. | `npx contentleader marcas` |
 | `trabajo` | Consulta un trabajo por su id y, si es un carrusel listo, descarga sus imágenes. | `npx contentleader trabajo 9b8a7c6d-1234-4abc-8def-0123456789ab --descargar ./carrusel` |
 
-Cada `generar` y cada `carrusel` gasta una generación de tu plan. `suena-a-robot` y `brand-kit` no. En [examples/](examples/) hay tres conversaciones de ejemplo con lo que corre el agente y lo que responde la API.
+Cada `generar` y cada `carrusel` gasta una generación de tu plan, sea por el conector, el CLI o la API. `suena-a-robot` y `brand-kit` no. En [examples/](examples/) hay cuatro conversaciones de ejemplo con lo que hace el agente y lo que responde la API.
 
 contentleader no publica en redes: te entrega el texto, las imágenes y el caption, y tú lo publicas o lo programas en la herramienta que uses.
 
@@ -67,7 +77,7 @@ contentleader no publica en redes: te entrega el texto, las imágenes y el capti
 
 - `suena-a-robot` manda el texto que quieres revisar. Ese texto no se guarda ni se registra: se revisa y se descarta. Si pides reescribirlo, además pasa por un modelo de lenguaje que produce la nueva versión.
 - `brand-kit` manda la URL del sitio; `generar` y `carrusel`, el tema y los canales o plataformas que elijas.
-- Tu key vive solo en tu equipo, en un archivo que solo tú puedes leer (permisos `0600`), o en la variable `CONTENTLEADER_API_KEY` si la defines tú. El CLI nunca la imprime, nunca la recibe como argumento y solo la manda a la API de contentleader. Las imágenes se descargan sin ella. Para ver tus keys o revocar una: [contentleader.ai/agents](https://contentleader.ai/agents).
+- Si usas una key, vive solo en tu equipo, en un archivo que solo tú puedes leer (permisos `0600`), o en la variable `CONTENTLEADER_API_KEY` si la defines tú. El CLI nunca la imprime, nunca la recibe como argumento y solo la manda a la API de contentleader. Las imágenes se descargan sin ella. Con el conector no hay key en tu equipo: tu cliente guarda la conexión que aprobaste. Para ver tus keys y tus conexiones, o revocar alguna: [contentleader.ai/agents](https://contentleader.ai/agents).
 - Los errores traen un mensaje claro y, cuando aplica, el enlace para crear tu cuenta o subir de plan. Los topes de uso cambian; el mensaje de error siempre dice el vigente.
 
 ## Qué no hay aquí

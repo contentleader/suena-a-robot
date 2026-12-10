@@ -6,6 +6,8 @@ Cliente de línea de comandos de [contentleader](https://contentleader.ai): dete
 
 No necesitas instalar nada: corre con `npx`. Requiere Node 24 o más reciente.
 
+Es para tu terminal, CI y automatizaciones. En Claude Code o en otro cliente de chat lo más fácil es el conector de contentleader (`https://mcp.contentleader.ai/mcp`): lo agregas, apruebas en el navegador con tu cuenta y no hay key que guardar. Cómo, en <https://github.com/contentleader/suena-a-robot>.
+
 ## Empieza
 
 ```bash
