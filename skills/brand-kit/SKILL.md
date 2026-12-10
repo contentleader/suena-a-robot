@@ -23,7 +23,7 @@ No la uses para revisar si un texto suena a robot (skill `suena-a-robot`) ni par
 
 Si tienes la herramienta `brand_kit_desde_url` del conector de contentleader, úsala en lugar de la API y el CLI de abajo: no necesita shell ni key, y con `guardar` deja el Brand Kit como marca en la cuenta que la persona conectó (pregúntale antes, igual que abajo). Tarda hasta un minuto. Preséntalo con las reglas de «Cómo leer la respuesta». Si no sabes si una marca alcanzó a guardarse, revisa con `listar_marcas` en vez de guardarla otra vez por otra vía.
 
-Si no la tienes, o el conector todavía no está conectado, y la persona solo quiere ver su Brand Kit, usa la API de abajo: funciona sin cuenta. Para guardarlo como marca sí hace falta la cuenta: en Claude Code, pídele que corra `/mcp` y apruebe la conexión en el navegador antes de buscar una key.
+Si no la tienes, o el conector todavía no está conectado, y la persona solo quiere ver su Brand Kit, usa la API de abajo: funciona sin cuenta. Para guardarlo como marca sí hace falta la cuenta: si tiene el plugin de contentleader en Claude Code, pídele que corra `/mcp` y apruebe la conexión en el navegador antes de buscar una key; sin el plugin no hay nada que conectar ahí, y el camino es el CLI (al final).
 <!-- mcp:end -->
 
 ## Cómo

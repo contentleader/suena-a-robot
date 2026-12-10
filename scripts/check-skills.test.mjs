@@ -202,6 +202,12 @@ test('npx fuera del bloque cli', () => {
   assert.deepEqual(check(SAMPLE.replace('## Key', 'Usa `npx contentleader generar`.\n\n## Key')), ['npx-outside-cli']);
 });
 
+test('npx dentro del bloque del conector se vale: ClawHub lo quita junto con el bloque', () => {
+  const text = SAMPLE.replace('Para conectar, `/mcp`.', 'Para conectar, `/mcp`. Si se cae, `npx contentleader trabajo <id>` no cobra.');
+  assert.notEqual(text, SAMPLE);
+  assert.deepEqual(check(text), []);
+});
+
 test('dos bloques cli o ninguno, o marcadores sueltos', () => {
   const two = SAMPLE + '\n<!-- cli:start -->\nnada\n<!-- cli:end -->\n';
   assert.deepEqual(check(two), ['cli-block-count']);

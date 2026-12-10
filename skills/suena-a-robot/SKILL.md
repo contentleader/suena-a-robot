@@ -24,7 +24,7 @@ No la uses para textos en otro idioma (solo revisa español de México) ni para 
 
 Si tienes la herramienta `suena_a_robot` del conector de contentleader, úsala en lugar de la API y el CLI de abajo: no necesita shell ni key, porque la persona ya conectó su cuenta al aprobar el conector. Reporta su veredicto y sus tics con las reglas de «Cómo leer la respuesta». Si contesta que la key del conector ya no sirve, muéstrale el mensaje tal cual.
 
-Si no la tienes, o el conector todavía no está conectado, no mandes a la persona a conectarlo solo para revisar un texto: la API de abajo funciona sin cuenta. Si quiere usar su cuenta, que corra `/mcp` en Claude Code y apruebe la conexión en el navegador.
+Si no la tienes, o el conector todavía no está conectado, no mandes a la persona a conectarlo solo para revisar un texto: la API de abajo funciona sin cuenta. Si quiere usar su cuenta y tiene el plugin de contentleader en Claude Code, que corra `/mcp` y apruebe la conexión en el navegador; sin el plugin no hay nada que conectar ahí, y el camino es el CLI (al final).
 <!-- mcp:end -->
 
 ## Cómo

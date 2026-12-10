@@ -25,9 +25,10 @@ Para publicaciones de texto sin láminas (LinkedIn, X, email, blog…) usa la sk
 Si tienes las herramientas del conector de contentleader (`carrusel`, `estado_trabajo`, `listar_marcas`), úsalas en lugar de la API y el CLI de abajo: no piden key, porque la persona conectó su cuenta al aprobar el conector.
 
 - `carrusel` del conector también gasta una generación: confirma antes el tema, las plataformas y la marca, igual que arriba. `listar_marcas` da el id de cada marca.
-- Contesta enseguida con un `trabajo_id`. Díselo a la persona y pide el resultado con `estado_trabajo`, que no gasta nada, hasta que esté `listo` o `fallido`. Muéstralo como dice «Cómo leer la respuesta».
+- Contesta enseguida con un `trabajo_id`. Díselo a la persona y pide el resultado con `estado_trabajo`, que no gasta nada, hasta que esté `listo` o `fallido`. Si después de unos 10 minutos sigue sin terminar, deja de consultar y dale el `trabajo_id` para revisarlo más tarde. Muéstralo como dice «Cómo leer la respuesta».
 - Las láminas llegan como URLs. Para bajar los PNG sí hace falta el shell: `curl -o lamina-01.png 'URL'`, sin key. Si las URLs vencieron, `estado_trabajo` da otras.
 - **Nunca vuelvas a pedir por `curl` o por el CLI algo que ya pediste por el conector**, aunque tarde o una llamada no conteste: la misma petición repetida por el conector dentro de diez minutos devuelve el mismo trabajo sin cobrar, pero repetida por otra vía gasta otra generación. Si la persona quiere otra versión, la herramienta explica cómo pedirla.
+- Si el conector deja de responder después de darte un `trabajo_id`, recupera el resultado consultando ese mismo id por otra vía: `npx contentleader trabajo <id>` (con la cuenta conectada en el CLI) o `GET /v1/trabajos/<id>`. Consultar un trabajo nunca gasta nada; lo que cobra es volver a pedir la generación.
 - En Claude Code con el plugin de contentleader, si no ves estas herramientas o una contesta que hay que conectar la cuenta, pídele a la persona que corra `/mcp` y apruebe la conexión en el navegador. No le pidas una key. Si una contesta que la key del conector ya no sirve, muéstrale el mensaje tal cual.
 
 Sin el conector (en una terminal, una automatización o un agente que no lo tiene), sigue con la API o el CLI.

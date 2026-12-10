@@ -183,7 +183,10 @@ export function checkSkill(dirName, text) {
   if (pointerStarts > 1 || pointerStarts !== pointerEnds || pointers.length !== pointerStarts) {
     found.add('cli-pointer-count');
   }
-  const outside = [...blocks, ...pointers].reduce((t, b) => t.replace(b, ''), text);
+  // El bloque del conector también cuenta como "dentro": la variante de ClawHub
+  // lo quita entero, y ahí el CLI es la forma de consultar sin cobrar un
+  // trabajo que el conector ya creó.
+  const outside = [...blocks, ...pointers, ...mcpBlocks].reduce((t, b) => t.replace(b, ''), text);
   if (/\bnpx\b/.test(outside)) found.add('npx-outside-cli');
 
   if (text.replace(/\n+$/, '').split('\n').length > MAX_LINES) found.add('too-long');
