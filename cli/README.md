@@ -54,7 +54,7 @@ Para desconectar un equipo, borra ese archivo. Para ver tus keys o revocar una: 
 | Código | Significa |
 |---|---|
 | `0` | Todo bien. |
-| `1` | Falló la operación: la API devolvió un error (con su mensaje y, si aplica, el enlace para crear tu cuenta o conectar tu key), no hubo conexión, o un trabajo terminó en fallo. |
+| `1` | Falló la operación: la API devolvió un error (con su mensaje y, si aplica, el enlace para crear tu cuenta, conectar tu key o revisar tu plan), no hubo conexión, o un trabajo terminó en fallo. |
 | `2` | Uso incorrecto: falta un argumento, una opción desconocida o una configuración que no se acepta. |
 
 ## Qué es (y qué no es)

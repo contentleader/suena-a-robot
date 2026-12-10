@@ -105,7 +105,13 @@ function reportError(e: unknown, command: CommandName, deps: Deps, json: boolean
   }
   if (e instanceof ApiError) {
     deps.stderr.write(`Error: ${redact(e.message)}\n`);
-    if (e.signupUrl) deps.stderr.write(`Crea tu cuenta o conecta tu key: ${redact(e.signupUrl)}\n`);
+    if (e.signupUrl) {
+      // Un 402 con key es de alguien que ya está conectado y se quedó sin
+      // generaciones o sin suscripción activa: invitarlo a crear cuenta lo
+      // confunde. El enlace es el mismo; lo que cambia es para qué sirve.
+      const label = e.status === 402 && e.keySent ? 'Revisa tu plan' : 'Crea tu cuenta o conecta tu key';
+      deps.stderr.write(`${label}: ${redact(e.signupUrl)}\n`);
+    }
     if (e.code === 'unauthorized') {
       // Un 401 con key no siempre es una key mala: también ocurre cuando al
       // usuario le falta permiso, así que el consejo no lo afirma.

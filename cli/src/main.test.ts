@@ -215,6 +215,26 @@ test('429: imprime el message y la signup_url', async () => {
   assert.ok(!err.includes('npx contentleader login'));
 });
 
+test('402 con key: manda a revisar el plan, no a crear cuenta ni a conectar la key', async () => {
+  const key = fakeKey('ABCDEFGHIJKL1234');
+  const url = 'https://contentleader.ai/conectar?ref=cli&utm_content=quota_exceeded';
+  const body = { error: { code: 'quota_exceeded', message: 'Ya usaste las generaciones de tu plan en este periodo.', signup_url: url } };
+  const { code, err } = await runMarcas(() => jsonResponse(402, body), { CONTENTLEADER_API_KEY: key });
+  assert.equal(code, 1);
+  assert.ok(err.startsWith('Error: Ya usaste las generaciones de tu plan en este periodo.\n'));
+  assert.ok(err.includes(`Revisa tu plan: ${url}`));
+  assert.ok(!err.includes('Crea tu cuenta'));
+  assert.ok(!err.includes('npx contentleader login'));
+});
+
+test('402 sin key: sigue ofreciendo crear la cuenta', async () => {
+  const url = 'https://contentleader.ai/conectar?ref=cli&utm_content=quota_exceeded';
+  const body = { error: { code: 'quota_exceeded', message: 'Llegaste al tope.', signup_url: url } };
+  const { err } = await runMarcas(() => jsonResponse(402, body));
+  assert.ok(err.includes(`Crea tu cuenta o conecta tu key: ${url}`));
+  assert.ok(!err.includes('Revisa tu plan'));
+});
+
 test('un error sin signup_url no imprime la línea de la cuenta', async () => {
   const body = { error: { code: 'invalid_input', message: 'Falta el tema.' } };
   const { code, err } = await runMarcas(() => jsonResponse(400, body));
