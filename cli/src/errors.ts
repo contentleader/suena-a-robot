@@ -70,8 +70,11 @@ export function clearSecrets(): void {
 
 // Un error inesperado puede traer la key en su texto (una URL con ?key=, una
 // cabecera pegada por una librería): nada se imprime sin pasar por aquí.
+// Además de las keys (cl_live_) se tapan los tokens de una conexión de chat
+// (cl_oat_, cl_ort_, cl_oac_): el CLI no los usa, pero alguien puede pegar uno
+// en CONTENTLEADER_API_KEY y el mensaje de error de vuelta podría citarlo.
 export function redact(text: string): string {
-  let out = text.replace(/cl_live_[A-Za-z0-9_-]+/g, '[redacted]');
+  let out = text.replace(/cl_(?:live|oat|ort|oac)_[A-Za-z0-9_-]+/g, '[redacted]');
   // split/join y no una expresión regular: el secreto es texto literal.
   for (const secret of secrets) out = out.split(secret).join('[redacted]');
   return out;

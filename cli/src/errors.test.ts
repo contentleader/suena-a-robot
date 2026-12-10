@@ -37,3 +37,14 @@ test('clearSecrets vacía el registro', () => {
 test('redact sigue conociendo la forma de las keys sin registro', () => {
   assert.equal(redact(`x ${fakeKey('ABCDEFGHIJKL1234')} y`), 'x [redacted] y');
 });
+
+test('redact también tapa los tokens de conexión de chat (cl_oat_, cl_ort_, cl_oac_)', () => {
+  // Se arman por partes, igual que fakeKey, para no dejar un token con forma
+  // real escrito en el repo.
+  for (const kind of ['oat', 'ort', 'oac']) {
+    const token = ['cl', kind, 'ABCDEFGHIJKL1234'].join('_');
+    assert.equal(redact(`x ${token} y`), 'x [redacted] y', kind);
+  }
+  // Otro prefijo con la misma forma no es un token y se deja.
+  assert.equal(redact('x cl_otro_ABCDEFGHIJKL1234 y'), 'x cl_otro_ABCDEFGHIJKL1234 y');
+});
