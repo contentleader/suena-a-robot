@@ -48,7 +48,7 @@ Con las comillas simples tu shell no cambia la variable por la key: la configura
 No instalas nada: corre con `npx` y Node 24 o más reciente.
 
 ```bash
-npx contentleader suena-a-robot "En el mundo actual, la innovación es clave para el éxito de tu negocio."
+npx contentleader suena-a-robot "En el mundo actual, la innovación no es un lujo. Es una necesidad. Y aquí viene lo interesante: casi nadie la mide."
 ```
 
 `suena-a-robot` y `brand-kit` funcionan sin cuenta. Para generar contenido y carruseles, conecta tu cuenta una vez:

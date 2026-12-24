@@ -1,6 +1,6 @@
 {
   "name": "contentleader",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Cliente de línea de comandos de contentleader",
   "keywords": ["español", "contenido", "marketing", "cli", "ia"],
   "license": "MIT",

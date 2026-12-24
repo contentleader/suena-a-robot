@@ -40,6 +40,11 @@ export type SuenaResponse = {
   aviso: string | null;
   detector: string;
   cta: string | null;
+  // Opcionales: un servidor anterior no los manda, y entonces manda el booleano.
+  nivel?: string | null;
+  tendencia?: string | null;
+  piso_detector_previo?: boolean;
+  detector_previo_tics?: string[];
 };
 
 function renderTics(tics: SuenaTic[]): string[] {
@@ -51,14 +56,39 @@ function renderTics(tics: SuenaTic[]): string[] {
   return lines;
 }
 
+/**
+ * El nivel en palabras, o null si el servidor no lo manda o manda uno que este
+ * CLI no conoce. Un dudoso llega con `suena_a_robot: false`: decir "No suena a
+ * robot" sería esconder la mitad del resultado.
+ */
+function levelText(res: SuenaResponse): string | null {
+  if (res.nivel === 'robot') return 'Suena a robot';
+  if (res.nivel === 'dudoso') {
+    return res.tendencia === 'humana' ? 'Dudoso, más humano' : 'Dudoso, con tendencia a IA';
+  }
+  if (res.nivel === 'humano') return 'Suena a persona';
+  return null;
+}
+
 export function renderSuena(res: SuenaResponse): string {
   const tics = Array.isArray(res.tics) ? res.tics : [];
   const lines: string[] = [];
-  if (res.suena_a_robot) {
-    lines.push(`Suena a robot: sí (${tics.length} ${tics.length === 1 ? 'tic' : 'tics'}).`);
+  const level = levelText(res);
+  const count = `(${tics.length} ${tics.length === 1 ? 'tic' : 'tics'})`;
+  if (level !== null && res.nivel !== 'humano') {
+    // Un dudoso puede llegar sin tics: "(0 tics)" no diría nada.
+    lines.push(tics.length > 0 ? `${level} ${count}.` : `${level}.`);
+    if (res.piso_detector_previo === true) {
+      const previous = Array.isArray(res.detector_previo_tics) ? res.detector_previo_tics.map(oneLine) : [];
+      const detail = previous.length > 0 ? ` Lo que puedes revisar: ${previous.join(', ')}.` : '';
+      lines.push(`El detector anterior también lo marcaba.${detail}`);
+    }
+    lines.push(...renderTics(tics));
+  } else if (level === null && res.suena_a_robot) {
+    lines.push(`Suena a robot: sí ${count}.`);
     lines.push(...renderTics(tics));
   } else {
-    lines.push('No suena a robot.');
+    lines.push(level === null ? 'No suena a robot.' : `${level}.`);
     // El veredicto es del servidor y no se recalcula: con un solo tic dice
     // "no", pero ese tic sigue siendo algo que la persona puede pulir.
     if (tics.length > 0) {

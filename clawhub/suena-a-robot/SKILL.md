@@ -1,14 +1,14 @@
 ---
 name: suena-a-robot
-description: "Detecta si un texto suena a robot (escrito por IA) y, si se pide, lo reescribe con voz humana. Úsala cuando la persona pregunte «¿esto suena a robot?» o «¿suena a IA?», pida revisar un post, caption o correo, o quiera humanizar un texto en español de México. English: detects AI-sounding Spanish text and rewrites it."
+description: "Detecta si un texto suena a robot (patrones de estilo comunes en textos generados) y, si se pide, lo reescribe con voz humana. Úsala cuando la persona pregunte «¿esto suena a robot?» o «¿suena a IA?», pida revisar un post, caption o correo, o quiera humanizar un texto en español de México. English: detects AI-sounding Spanish text and rewrites it."
 metadata: {"openclaw":{"primaryEnv":"CONTENTLEADER_API_KEY","homepage":"https://contentleader.ai"}}
 ---
 
 # suena-a-robot
 
-Revisa con la API de contentleader si un texto en español suena a robot (escrito por IA) y, si la persona lo pide, lo reescribe con voz humana.
+Revisa con la API de contentleader si un texto en español suena a robot y, si la persona lo pide, lo reescribe con voz humana. Mide patrones de estilo comunes en textos generados; no dice quién escribió el texto.
 
-**English:** checks whether a Spanish text reads as AI-written through the contentleader API and, on request, rewrites it. The API works without an account.
+**English:** checks a Spanish text for style patterns common in AI-generated writing through the contentleader API and, on request, rewrites it. It does not tell who wrote the text. The API works without an account.
 
 ## Cuándo usarla
 
@@ -28,7 +28,7 @@ Manda el texto en un `POST`. Este ejemplo se puede copiar y correr tal cual:
 curl -sS --max-time 90 -X POST https://api.contentleader.ai/v1/suena-a-robot \
   -H 'Content-Type: application/json' \
   -H 'X-CL-Client: skill' \
-  -d '{"text":"En el mundo actual, la innovación es clave para el éxito de tu negocio.","canal":"instagram","reescribir":false}'
+  -d '{"text":"En el mundo actual, la innovación no es un lujo. Es una necesidad. Y aquí viene lo interesante: casi nadie la mide.","canal":"instagram","reescribir":false}'
 ```
 
 El cuerpo:
@@ -46,24 +46,49 @@ Si la variable de entorno `CONTENTLEADER_API_KEY` tiene valor (compruébalo sin 
 
 ## Cómo leer la respuesta
 
-Siempre llega con HTTP 200. Forma abreviada (los valores son de ejemplo):
+Siempre llega con HTTP 200. Forma abreviada (de los tics va solo uno):
 
 ```json
 {
   "suena_a_robot": true,
   "tics": [
-    { "id": "…", "label": "…", "excerpt": "En el mundo actual", "span": { "start": 0, "end": 18 }, "explicacion": "…" }
+    {
+      "id": "narrator_reveal",
+      "label": "Revelación de narrador",
+      "excerpt": "Y aquí viene lo interesante:",
+      "span": { "start": 67, "end": 95 },
+      "explicacion": "Anunciar que viene algo interesante ('Y aquí viene lo bueno…') retrasa la idea con una fórmula de narrador; dila directo.",
+      "categoria": "muletilla",
+      "peso": 2
+    }
   ],
   "reescrito": null,
   "aviso": null,
-  "detector": "contentleader voice-check v9",
-  "cta": "Haz que suene a tu marca: https://contentleader.ai/conectar?ref=skill&…"
+  "detector": "contentleader voice-check v10",
+  "cta": "Haz que suene a tu marca: https://contentleader.ai/conectar?ref=skill&…",
+  "score": 5,
+  "nivel": "robot",
+  "tendencia": null,
+  "senales_humanas": [],
+  "guardia_formato": false,
+  "piso_detector_previo": false,
+  "detector_previo_tics": []
 }
 ```
 
-- `suena_a_robot`: el veredicto. Repórtalo tal cual; no lo cambies ni le agregues un porcentaje o una opinión tuya.
+- `nivel` y `tendencia`: el resultado. Repórtalo con estas palabras, sin cambiarlo ni agregarle una opinión tuya:
+  - `robot`: «Suena a robot».
+  - `dudoso` con tendencia `ia`: «Dudoso, con tendencia a IA».
+  - `dudoso` con tendencia `humana`: «Dudoso, más humano».
+  - `humano`: «Suena a persona».
+- **Nunca digas quién escribió el texto**, con ningún nivel: el detector ve patrones de estilo, y una persona también los usa. Un dudoso no es una acusación, pero tampoco es un «pasa»: dile a la persona qué se encontró y que ella decide.
+- `suena_a_robot`: `true` cuando el nivel es `robot` (o también con un dudoso, si mandaste `"dudoso_como_robot": true` porque la persona pidió ese criterio más estricto). Aun así reporta el nivel. Si la respuesta no trae `nivel`, este campo es el resultado: repórtalo tal cual.
+- `score`: el puntaje que decide el nivel. No es un porcentaje ni una probabilidad; no lo presentes así. Tampoco lo calcules sumando los `peso` de los tics: no siempre coincide.
 - `tics`: lo que encontró la API. De cada uno cita a la persona el `label`, el fragmento (`excerpt`) y la `explicacion`, tal como vienen. No inventes tics que la API no devolvió ni escondas los que sí devolvió. `span` dice en qué posiciones del texto enviado está el fragmento, por si quieres señalarlo.
-- `suena_a_robot` puede ser `false` y aun así traer tics: el texto pasa, pero muéstrale esos tics como detalles que puede pulir, sin cambiar el veredicto.
+- Un texto con nivel `humano` (o con `suena_a_robot: false` si no hay `nivel`) puede traer tics: muéstraselos como detalles que puede pulir, sin cambiar el resultado.
+- `piso_detector_previo`: si es `true`, el nivel es «Dudoso, más humano» porque el detector anterior también marcaba el texto. Dilo así y muestra lo que marcaba (`detector_previo_tics`): eso es lo que se puede revisar. No prometas que reescribir los `tics` cambia el nivel.
+- `senales_humanas`: rasgos de escritura a mano que se encontraron, cada uno con su `label`. Puedes mencionarlos; no le sugieras a la persona agregar más para mejorar el resultado.
+- `guardia_formato`: si es `true`, casi todo lo que se encontró es de formato y por eso el puntaje quedó limitado.
 - `reescrito`: la versión reescrita. Solo trae texto si pediste `reescribir: true` y hubo reescritura; si no, es `null`. Muéstrala como propuesta: la persona decide si la usa.
 - `aviso`: si no es `null`, muéstralo siempre. Explica por qué no hubo reescritura (por ejemplo, que el texto ya suena a persona o que se acabó el tope de reescrituras del día). No es un error: la revisión sí viene en la respuesta.
 - `cta`: invitación a crear cuenta; solo llega sin key. Menciónala a lo más una vez en toda la conversación.

@@ -286,7 +286,7 @@ test('el repo real cumple', async () => {
 test('las description de las cuatro skills son las literales', async () => {
   const expected = {
     'suena-a-robot':
-      'Detecta si un texto suena a robot (escrito por IA) y, si se pide, lo reescribe con voz humana. Úsala cuando la persona pregunte «¿esto suena a robot?» o «¿suena a IA?», pida revisar un post, caption o correo, o quiera humanizar un texto en español de México. English: detects AI-sounding Spanish text and rewrites it.',
+      'Detecta si un texto suena a robot (patrones de estilo comunes en textos generados) y, si se pide, lo reescribe con voz humana. Úsala cuando la persona pregunte «¿esto suena a robot?» o «¿suena a IA?», pida revisar un post, caption o correo, o quiera humanizar un texto en español de México. English: detects AI-sounding Spanish text and rewrites it.',
     'brand-kit':
       'Arma el Brand Kit de una marca (propuesta, audiencias, voz y trato, palabras que sí y que no, colores) leyendo su sitio web. Úsala cuando la persona dé la URL de su negocio y quiera capturar o revisar su voz de marca. English: builds a Brand Kit from a website URL.',
     generar:

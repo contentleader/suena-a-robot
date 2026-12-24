@@ -33,7 +33,7 @@ test('--version imprime la versión de package.json', async () => {
   const { deps, out } = memoryDeps({ version: pkg.version });
   assert.equal(await main(['--version'], deps), 0);
   assert.equal(out(), `contentleader ${pkg.version}\n`);
-  assert.equal(pkg.version, '0.1.0');
+  assert.equal(pkg.version, '0.1.1');
 });
 
 test('<comando> --help imprime su ayuda sin llamar al handler', async () => {

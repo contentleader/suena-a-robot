@@ -277,6 +277,85 @@ test('veredicto falso con tics: no se recalcula, se muestran como detalles para 
   }
 });
 
+// Lo que agrega el servidor desde la versión 10 del detector: el nivel manda
+// sobre el booleano, porque un dudoso llega con suena_a_robot: false y decir
+// "No suena a robot" a secas sería esconder la mitad del resultado.
+for (const [name, over, first] of [
+  ['robot', { suena_a_robot: true, nivel: 'robot', tendencia: null }, 'Suena a robot (2 tics).'],
+  ['dudoso con tendencia a IA', { suena_a_robot: false, nivel: 'dudoso', tendencia: 'ia' }, 'Dudoso, con tendencia a IA (2 tics).'],
+  ['dudoso, más humano', { suena_a_robot: false, nivel: 'dudoso', tendencia: 'humana', tics: [TIC] }, 'Dudoso, más humano (1 tic).'],
+  ['dudoso sin tics', { suena_a_robot: false, nivel: 'dudoso', tendencia: 'humana', tics: [] }, 'Dudoso, más humano.'],
+  // El servidor siempre manda tendencia con un dudoso; si faltara, no se
+  // suaviza el resultado por nuestra cuenta.
+  ['dudoso sin tendencia', { suena_a_robot: false, nivel: 'dudoso', tendencia: null }, 'Dudoso, con tendencia a IA (2 tics).'],
+  ['humano', { suena_a_robot: false, nivel: 'humano', tendencia: null, tics: [] }, 'Suena a persona.'],
+] as const) {
+  test(`con nivel (${name}): la primera línea dice el nivel`, async () => {
+    const s = await setup({ reply: () => jsonResponse(200, response({ score: 3.5, ...over })) });
+    try {
+      assert.equal(await s.run('texto'), 0);
+      assert.equal(s.out().split('\n')[0], first);
+      // El puntaje no es una probabilidad: no se imprime, está en --json.
+      assert.ok(!s.out().includes('3.5'));
+    } finally {
+      await s.cleanup();
+    }
+  });
+}
+
+test('nivel humano con tics: se muestran como detalles para pulir', async () => {
+  const s = await setup({ reply: () => jsonResponse(200, response({ suena_a_robot: false, nivel: 'humano', tendencia: null, tics: [TIC] })) });
+  try {
+    await s.run('texto');
+    assert.ok(s.out().startsWith('Suena a persona.\nDetalles que podrías pulir:\n'));
+    assert.ok(s.out().includes(`  - ${TIC.label}: «${TIC.excerpt}»`));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('un nivel que este CLI no conoce no truena: manda el booleano, como antes', async () => {
+  const s = await setup({ reply: () => jsonResponse(200, response({ nivel: 'otro' })) });
+  try {
+    assert.equal(await s.run('texto'), 0);
+    assert.ok(s.out().startsWith('Suena a robot: sí (2 tics).\n'));
+  } finally {
+    await s.cleanup();
+  }
+});
+
+test('cuando decide el detector anterior, dice qué marcaba, sin caracteres de control', async () => {
+  const piso = { suena_a_robot: false, nivel: 'dudoso', tendencia: 'humana', tics: [], piso_detector_previo: true };
+  const s = await setup({
+    reply: () => jsonResponse(200, response({ ...piso, detector_previo_tics: ['Pregunta de cierre', 'Frase\u001b[2J suelta'] })),
+  });
+  try {
+    await s.run('texto');
+    assert.ok(s.out().startsWith('Dudoso, más humano.\nEl detector anterior también lo marcaba. Lo que puedes revisar: Pregunta de cierre, Frase[2J suelta.\n'));
+  } finally {
+    await s.cleanup();
+  }
+  // Sin la lista, o con algo que no es lista, la frase se queda sin detalle.
+  const t = await setup({ reply: () => jsonResponse(200, response({ ...piso, detector_previo_tics: null })) });
+  try {
+    assert.equal(await t.run('texto'), 0);
+    assert.ok(t.out().startsWith('Dudoso, más humano.\nEl detector anterior también lo marcaba.\n'));
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test('--json imprime la respuesta tal cual, con los campos nuevos', async () => {
+  const body = response({ score: 3.5, nivel: 'dudoso', tendencia: 'ia', senales_humanas: [], guardia_formato: false, piso_detector_previo: false, detector_previo_tics: [] });
+  const s = await setup({ reply: () => jsonResponse(200, body) });
+  try {
+    await s.run('texto', '--json');
+    assert.deepEqual(JSON.parse(s.out()), body);
+  } finally {
+    await s.cleanup();
+  }
+});
+
 test('reescrito y aviso se imprimen con su rótulo', async () => {
   const s = await setup({
     reply: () => jsonResponse(200, response({ reescrito: 'Versión nueva.\nEn dos líneas.', aviso: 'Algo que saber.' })),

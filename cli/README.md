@@ -11,7 +11,7 @@ Es para tu terminal, CI y automatizaciones. En Claude Code o en otro cliente de 
 ## Empieza
 
 ```bash
-npx contentleader suena-a-robot "En el mundo actual, la innovación es clave."
+npx contentleader suena-a-robot "En el mundo actual, la innovación no es un lujo. Es una necesidad. Y aquí viene lo interesante: casi nadie la mide."
 ```
 
 `suena-a-robot` y `brand-kit` funcionan sin cuenta. Para el resto, conecta tu cuenta una vez:
