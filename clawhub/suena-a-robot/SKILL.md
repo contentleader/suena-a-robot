@@ -80,7 +80,9 @@ Siempre llega con HTTP 200. Forma abreviada (de los tics va solo uno):
   - `robot`: «Suena a robot».
   - `dudoso` con tendencia `ia`: «Dudoso, con tendencia a IA».
   - `dudoso` con tendencia `humana`: «Dudoso, más humano».
-  - `humano`: «Suena a persona».
+  - `humano` con `tics` vacío: «No encontramos frases de plantilla».
+  - `humano` con algún tic: «Pocas señales de plantilla».
+- Con `humano`, no le digas a la persona que su texto suena humano ni que no es de IA: el detector solo dice que no encontró lo que busca.
 - **Nunca digas quién escribió el texto**, con ningún nivel: el detector ve patrones de estilo, y una persona también los usa. Un dudoso no es una acusación, pero tampoco es un «pasa»: dile a la persona qué se encontró y que ella decide.
 - `suena_a_robot`: `true` cuando el nivel es `robot` (o también con un dudoso, si mandaste `"dudoso_como_robot": true` porque la persona pidió ese criterio más estricto). Aun así reporta el nivel. Si la respuesta no trae `nivel`, este campo es el resultado: repórtalo tal cual.
 - `score`: el puntaje que decide el nivel. No es un porcentaje ni una probabilidad; no lo presentes así. Tampoco lo calcules sumando los `peso` de los tics: no siempre coincide.
@@ -90,7 +92,7 @@ Siempre llega con HTTP 200. Forma abreviada (de los tics va solo uno):
 - `senales_humanas`: rasgos de escritura a mano que se encontraron, cada uno con su `label`. Puedes mencionarlos; no le sugieras a la persona agregar más para mejorar el resultado.
 - `guardia_formato`: si es `true`, casi todo lo que se encontró es de formato y por eso el puntaje quedó limitado.
 - `reescrito`: la versión reescrita. Solo trae texto si pediste `reescribir: true` y hubo reescritura; si no, es `null`. Muéstrala como propuesta: la persona decide si la usa.
-- `aviso`: si no es `null`, muéstralo siempre. Explica por qué no hubo reescritura (por ejemplo, que el texto ya suena a persona o que se acabó el tope de reescrituras del día). No es un error: la revisión sí viene en la respuesta.
+- `aviso`: si no es `null`, muéstralo siempre. Explica por qué no hubo reescritura (por ejemplo, que no hay nada que reescribir o que se acabó el tope de reescrituras del día). No es un error: la revisión sí viene en la respuesta.
 - `cta`: invitación a crear cuenta; solo llega sin key. Menciónala a lo más una vez en toda la conversación.
 - `detector`: la versión del detector. No hace falta mostrarla.
 

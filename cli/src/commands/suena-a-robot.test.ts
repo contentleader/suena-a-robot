@@ -288,7 +288,9 @@ for (const [name, over, first] of [
   // El servidor siempre manda tendencia con un dudoso; si faltara, no se
   // suaviza el resultado por nuestra cuenta.
   ['dudoso sin tendencia', { suena_a_robot: false, nivel: 'dudoso', tendencia: null }, 'Dudoso, con tendencia a IA (2 tics).'],
-  ['humano', { suena_a_robot: false, nivel: 'humano', tendencia: null, tics: [] }, 'Suena a persona.'],
+  ['humano sin tics', { suena_a_robot: false, nivel: 'humano', tendencia: null, tics: [] }, 'No encontramos frases de plantilla.'],
+  // Con algo que mostrar, "No encontramos" sería falso.
+  ['humano con tics', { suena_a_robot: false, nivel: 'humano', tendencia: null, tics: [TIC] }, 'Pocas señales de plantilla.'],
 ] as const) {
   test(`con nivel (${name}): la primera línea dice el nivel`, async () => {
     const s = await setup({ reply: () => jsonResponse(200, response({ score: 3.5, ...over })) });
@@ -307,7 +309,7 @@ test('nivel humano con tics: se muestran como detalles para pulir', async () => 
   const s = await setup({ reply: () => jsonResponse(200, response({ suena_a_robot: false, nivel: 'humano', tendencia: null, tics: [TIC] })) });
   try {
     await s.run('texto');
-    assert.ok(s.out().startsWith('Suena a persona.\nDetalles que podrías pulir:\n'));
+    assert.ok(s.out().startsWith('Pocas señales de plantilla.\nDetalles que podrías pulir:\n'));
     assert.ok(s.out().includes(`  - ${TIC.label}: «${TIC.excerpt}»`));
   } finally {
     await s.cleanup();

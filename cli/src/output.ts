@@ -66,7 +66,11 @@ function levelText(res: SuenaResponse): string | null {
   if (res.nivel === 'dudoso') {
     return res.tendencia === 'humana' ? 'Dudoso, más humano' : 'Dudoso, con tendencia a IA';
   }
-  if (res.nivel === 'humano') return 'Suena a persona';
+  // No dice "suena a persona": no encontrar frases de plantilla no es saber
+  // quién escribió, y este nivel también llega con tics.
+  if (res.nivel === 'humano') {
+    return Array.isArray(res.tics) && res.tics.length > 0 ? 'Pocas señales de plantilla' : 'No encontramos frases de plantilla';
+  }
   return null;
 }
 

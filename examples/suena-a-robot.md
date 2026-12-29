@@ -61,6 +61,6 @@ Abreviada: de los tres tics que trae, aquí va solo uno:
 
 Le dice «Suena a robot», le cita cada tic con su `label`, el fragmento y la `explicacion` tal como vinieron, y le pregunta si quiere una versión reescrita. Si dice que sí, repite la llamada con `"reescribir": true` (o `--reescribir` en el CLI) y le muestra `reescrito` como propuesta. Si la respuesta trae `aviso`, se lo muestra.
 
-No le dice quién escribió el texto: el detector ve patrones de estilo, no autores. Los otros resultados posibles son «Dudoso, con tendencia a IA», «Dudoso, más humano» y «Suena a persona»; con un dudoso le cuenta qué se encontró y deja que la persona decida.
+No le dice quién escribió el texto: el detector ve patrones de estilo, no autores. Los otros resultados posibles son «Dudoso, con tendencia a IA», «Dudoso, más humano», «Pocas señales de plantilla» y «No encontramos frases de plantilla»; con un dudoso le cuenta qué se encontró y deja que la persona decida.
 
 contentleader no publica en redes: la persona copia el texto final y lo sube ella.
